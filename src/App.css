@@ -520,3 +520,14 @@ body:has(.auth-layout){background:radial-gradient(ellipse at 7% 15%,#fff0f3,tran
   .download .qr-area{align-self:center;min-width:0;margin-top:2px;padding:15px 0 0;border-left:0;border-top:1px solid #ffffff55}
 }
 .location-trigger>span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.customer-location-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#15142388;backdrop-filter:blur(5px)}.customer-location-modal{position:relative;width:min(760px,100%);max-height:min(92vh,900px);overflow:auto;padding:8px;border-radius:22px;background:#fff;box-shadow:0 24px 80px #17132340}.customer-location-modal-close{position:absolute;z-index:5;right:17px;top:17px;width:34px;height:34px;border:1px solid #eee4e9;border-radius:50%;background:#fff;color:#34384a;font-size:22px;cursor:pointer}.customer-location-modal .customer-location-picker{border:0;box-shadow:none;padding:20px}.profile-location-form .customer-location-picker{grid-column:1/-1}@media(max-width:640px){.customer-location-modal-backdrop{padding:8px}.customer-location-modal{max-height:96vh;border-radius:17px}.customer-location-modal .customer-location-picker{padding:12px}.location-trigger>span{max-width:145px}}
+.auth-form .auth-register-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.auth-form .auth-donor-consent{display:flex;align-items:flex-start;gap:11px;padding:13px 14px;border-radius:12px;background:#fff1f4;color:#20243a;cursor:pointer}
+.auth-form .auth-donor-consent>input{width:20px;height:20px;min-width:20px;margin:3px 0 0;accent-color:var(--red)}
+.auth-donor-icon{width:28px;height:28px;min-width:28px;color:var(--red)}
+.auth-donor-icon svg{width:100%;height:100%}
+.auth-donor-consent>span:last-child{display:flex;flex-direction:column;gap:4px}
+.auth-donor-consent b{font-size:13px}
+.auth-donor-consent small{font-size:11px;line-height:1.45;color:#747b8e;font-weight:500}
+.auth-required-mark{color:var(--red)}
+.auth-donor-reminder{margin-top:-9px;color:#a34a5d;font-size:11px;line-height:1.45}
+@media(max-width:767px){.auth-form .auth-register-pair{grid-template-columns:1fr;gap:13px}}

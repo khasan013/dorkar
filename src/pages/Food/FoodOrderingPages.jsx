@@ -215,6 +215,7 @@ export function FoodCheckoutOrderPage() {
     if (!state.token) { redirectToLogin('/checkout'); return }
     if (!state.cart?.items?.length) { setFormError('Your cart is empty. Add a food item before checkout.'); return }
     if (!address.trim()) { setFormError('Choose a delivery address on the map or enter one below.'); return }
+    if (location?.latitude == null || location?.longitude == null || !Number.isFinite(Number(location.latitude)) || !Number.isFinite(Number(location.longitude))) { setFormError('Select the exact delivery point on the map so the restaurant can confirm delivery distance and fee.'); return }
     if (!validPhone(phone)) { setFormError('Enter a valid Bangladesh mobile number.'); return }
     setSubmitting(true)
     try {

@@ -148,6 +148,22 @@ export async function getAdminRestaurants(accessToken, signal) {
   return result?.data
 }
 
+export async function getAdminRestaurantDeliveryPolicy(id, accessToken) {
+  return adminRequest(`/food/restaurants/${encodeURIComponent(id)}/delivery-policy`, accessToken)
+}
+
+export async function updateAdminRestaurantDeliveryPolicy(id, policy, accessToken) {
+  return adminMutation(`/food/restaurants/${encodeURIComponent(id)}/delivery-policy`, accessToken, 'PUT', policy)
+}
+
+export async function getAdminRestaurantHours(id, accessToken) {
+  return adminRequest(`/food/restaurants/${encodeURIComponent(id)}/hours`, accessToken)
+}
+
+export async function updateAdminRestaurantHours(id, hours, accessToken) {
+  return adminMutation(`/food/restaurants/${encodeURIComponent(id)}/hours`, accessToken, 'PUT', { days: hours })
+}
+
 export async function uploadAdminRestaurantLogo(file, accessToken) {
   const body = new FormData()
   body.append('file', file)

@@ -6,7 +6,7 @@ import CustomerLocationPicker from '../../components/CustomerLocationPicker'
 import heroScenery from '../../assets/Hero-bg-illlustration.png'
 import './ProfilePage.css'
 
-const sessionProfile = (user = {}) => ({ name: user.name || '', phone: user.phone || '', email: user.email || '', birthday: user.dateOfBirth || '', area: user.preferredArea || '' })
+const sessionProfile = (user = {}) => ({ name: user.name || '', phone: user.phone || '', email: user.email || '', birthday: user.dateOfBirth || '', bloodGroup: user.bloodGroup || '', gender: user.gender || '', willingToDonate: Boolean(user.willingToDonate), area: user.preferredArea || '' })
 const profilePhotoUrl = (user = {}) => user.avatarUrl || user.profileImageUrl || ''
 const locationFromApi = (location) => ({ ...location, label: ({ HOME: 'Home', WORK: 'Work', OTHER: 'Other' })[String(location.label || '').toUpperCase()] || location.label || 'Other', isDefault: location.isDefault ?? location.default ?? false })
 const areas = ['Gulshan', 'Banani', 'Dhanmondi', 'Mirpur', 'Uttara', 'Mohammadpur', 'Bashundhara', 'Badda', 'Motijheel', 'Other Dhaka Areas']
@@ -124,6 +124,9 @@ export default function ProfilePage({ editable = false }) {
         phone: fieldLocked('phone') ? profile.phone : localPhone || null,
         email: profile.email.trim() || null,
         dateOfBirth: profile.birthday || null,
+        bloodGroup: profile.bloodGroup,
+        gender: profile.gender,
+        willingToDonate: Boolean(profile.willingToDonate),
         preferredArea: isAdmin ? null : profile.area || null,
       }, token)
       const current = sessionProfile(updated)
@@ -248,6 +251,9 @@ export default function ProfilePage({ editable = false }) {
             <label className="profile-field"><span>Phone number {fieldLocked('phone')&&<small className="profile-locked-label">Saved</small>}</span><input name="phone" value={profile.phone} onChange={setField} placeholder="01XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" disabled={profileLoading||profileUnavailable||fieldLocked('phone')}/></label>
             <label className="profile-field"><span>Email address {fieldLocked('email')&&<small className="profile-locked-label">Saved</small>}</span><input name="email" value={profile.email} onChange={setField} placeholder="you@example.com" type="email" autoComplete="email" disabled={profileLoading||profileUnavailable||fieldLocked('email')}/></label>
             <label className="profile-field"><span>Date of birth</span><input name="birthday" value={profile.birthday} onChange={setField} type="date" disabled={profileLoading||profileUnavailable}/></label>
+            {!isAdmin&&<label className="profile-field"><span>Blood group <small>(optional)</small></span><select name="bloodGroup" value={profile.bloodGroup} onChange={setField} disabled={profileLoading||profileUnavailable}><option value="">Select blood group</option>{['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(group=><option key={group} value={group}>{group}</option>)}</select></label>}
+            {!isAdmin&&<label className="profile-field"><span>Gender <small>(optional)</small></span><select name="gender" value={profile.gender} onChange={setField} disabled={profileLoading||profileUnavailable}><option value="">Select gender</option><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="NON_BINARY">Non-binary</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select></label>}
+            {!isAdmin&&<label className="profile-donor-consent"><input type="checkbox" checked={profile.willingToDonate} onChange={event=>setProfile(current=>({...current,willingToDonate:event.target.checked}))} disabled={profileLoading||profileUnavailable}/><span><b>I'm willing to donate blood if needed</b><small>We may contact you for matching requests. This preference does not confirm medical eligibility or availability.</small></span></label>}
             {!isAdmin&&<label className="profile-field"><span>Preferred area</span><select name="area" value={profile.area} onChange={setField} disabled={profileLoading||profileUnavailable}><option value="">Select preferred area</option>{profile.area&&!areas.includes(profile.area)&&<option value={profile.area}>{profile.area}</option>}{areas.map(area=><option key={area}>{area}</option>)}</select></label>}
             <div className="profile-form-actions"><p>{isAdmin?'Your name, phone, and email are locked once saved in your account.':'Update your details to keep bookings and account notices accurate.'}</p><button className="button primary" type="submit" disabled={profileLoading||profileUnavailable||profileSaving}><span aria-hidden="true">✓</span> {profileSaving?'Saving…':'Save Changes'}</button><button className="button outline" type="button" onClick={discardProfile} disabled={profileLoading||profileUnavailable||profileSaving}>Discard</button></div>
             {notice&&<p className="profile-notice" role="status">{notice}</p>}
@@ -256,6 +262,8 @@ export default function ProfilePage({ editable = false }) {
             <div><span>Phone number</span><b>{profile.phone || 'Not added'}</b></div>
             <div><span>Email address</span><b>{profile.email || 'Not added'}</b></div>
             <div><span>Date of birth</span><b>{profile.birthday || 'Not added'}</b></div>
+            {!isAdmin&&<div><span>Blood group</span><b>{profile.bloodGroup || 'Not added'}</b></div>}
+            {!isAdmin&&<div><span>Blood donor preference</span><b>{profile.willingToDonate?'Opted in':'Not opted in'}</b></div>}
             {!isAdmin&&<div><span>Preferred area</span><b>{profile.area || 'Not added'}</b></div>}
           </div>}
         </section>
