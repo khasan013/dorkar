@@ -1,0 +1,36 @@
+.ride-route-map-card{display:grid;align-content:start;gap:11px;min-width:0;padding:16px;border:1px solid #eee7eb;border-radius:17px;background:#fff;box-shadow:0 8px 24px #2515250c}
+.ride-route-points{position:relative;display:grid;gap:8px}
+.ride-route-point{position:relative;z-index:1;display:flex;align-items:center;gap:11px;min-width:0;min-height:58px;padding:9px 11px;border:1px solid #eee9ed;border-radius:12px;background:#fff;text-align:left;cursor:pointer}
+.ride-route-point:hover,.ride-route-point.active{border-color:#f3a4b0;background:#fff8f9}
+.ride-route-point>i,.ride-route-map-legend i{display:grid;place-items:center;width:29px;height:29px;flex:0 0 auto;border-radius:50%;background:#19a765;color:#fff;font-size:12px;font-style:normal;font-weight:800}
+.ride-route-point.destination>i,.ride-route-map-legend i.destination{background:#ef233c}
+.ride-route-point>span{display:grid;min-width:0;gap:3px}
+.ride-route-point small{color:#737b8d;font-size:10px;font-weight:600}
+.ride-route-point b{overflow:hidden;color:#171a2b;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.ride-route-connector{position:absolute;z-index:0;top:39px;left:25px;height:14px;border-left:2px dashed #cfd3dc}
+.ride-route-search-wrap{position:relative;z-index:5}
+.ride-route-search{display:flex;flex-wrap:wrap;gap:8px}
+.ride-route-search input{flex:1 1 220px;min-width:0;height:42px;padding:0 12px;border:1px solid #e5e6eb;border-radius:10px;outline:0;font:inherit;font-size:12px}
+.ride-route-search input:focus{border-color:#ef233c;box-shadow:0 0 0 3px #ef233c14}
+.ride-route-search button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#ef233c;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.ride-route-search button:disabled{opacity:.55;cursor:wait}
+.ride-route-search .ride-route-current{border:1px solid #f2dce1;background:#fff;color:#d51d37}
+.ride-route-results{position:absolute;top:calc(100% + 6px);left:0;right:0;display:grid;max-height:230px;overflow:auto;border:1px solid #eee5e9;border-radius:12px;background:#fff;box-shadow:0 12px 28px #17132320}
+.ride-route-results button{display:grid;gap:3px;padding:10px 12px;border:0;border-bottom:1px solid #f0edf0;background:#fff;text-align:left;cursor:pointer}
+.ride-route-results button:hover{background:#fff6f8}
+.ride-route-results b{color:#171a2b;font-size:12px}
+.ride-route-results span{color:#697186;font-size:11px}
+.ride-route-map{position:relative;height:380px;overflow:hidden;border:1px solid #e8e5e9;border-radius:14px;background:#f3f2ee}
+.ride-route-map .leaflet-container{width:100%;height:100%;z-index:0}
+.ride-route-map-legend{position:absolute;z-index:400;right:10px;top:10px;display:flex;gap:8px;padding:7px 9px;border:1px solid #ece8eb;border-radius:10px;background:#fffffff2;box-shadow:0 3px 9px #1112}
+.ride-route-map-legend span{display:flex;align-items:center;gap:5px;color:#34394b;font-size:10px;font-weight:700}
+.ride-route-map-legend i{width:20px;height:20px;font-size:9px}
+.ride-route-marker-wrap{display:grid;place-items:center;border:0;background:transparent}
+.ride-route-marker-wrap span{display:grid;place-items:center;width:31px;height:31px;border:3px solid #fff;border-radius:50%;background:#18a465;box-shadow:0 2px 8px #1115;color:#fff;font:800 12px 'Poppins','DM Sans',sans-serif}
+.ride-route-marker-wrap.destination span{background:#ef233c}
+.ride-route-point:focus-visible,.ride-route-search button:focus-visible,.ride-route-results button:focus-visible{outline:3px solid #172033;outline-offset:2px}
+.ride-route-map-hint{margin:0;color:#70778b;font-size:11px;line-height:1.45}
+.ride-route-map-card .service-booking-error{margin:0}
+.ride-route-map-card+.service-booking-card{position:sticky;top:20px}
+@media(max-width:850px){.ride-route-map-card+.service-booking-card{position:static}}
+@media(max-width:600px){.ride-route-map-card{padding:12px;border-radius:14px}.ride-route-map{height:320px}.ride-route-search .ride-route-current{flex:1}.ride-route-point{min-height:54px}.ride-route-map-legend{right:7px;top:7px;gap:5px;padding:6px}.ride-route-map-legend span{font-size:9px}}

@@ -50,6 +50,14 @@ export default function CustomerLocationPicker({ label = 'Delivery location', va
 
   const move = useCallback(next => { if (!isDhakaPoint(next[0], next[1])) { setError('Dorkar currently serves Dhaka only. Choose a point inside Dhaka city.'); return } setPoint(next); setAddress(''); setParts({}); setError('') }, [])
   useEffect(() => {
+    if (value?.latitude == null || value?.longitude == null || !isDhakaPoint(value.latitude, value.longitude)) return
+    setPoint([Number(value.latitude), Number(value.longitude)])
+    if (value.formattedAddress || value.address) setAddress(value.formattedAddress || value.address)
+    if (value.addressComponents) setParts(value.addressComponents)
+    setDetails(Object.fromEntries(detailFields.map(([key]) => [key, value[key] || ''])))
+  }, [value?.latitude, value?.longitude])
+
+  useEffect(() => {
     if (!point) return undefined
     let active = true
     const controller = new AbortController()

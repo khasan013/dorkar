@@ -1,15 +1,23 @@
-import { useState } from 'react'
-import CustomerLocationPicker from '../../components/CustomerLocationPicker'
+import { useEffect, useRef, useState } from 'react'
 import { readAuthSession } from '../../auth/session'
+import { reverseGeocode } from '../../services/locationApi'
+import RideRouteMap from './RideRouteMap'
 import '../parcel/ServiceBookingFlow.css'
 
 const api = (import.meta.env.VITE_API_BASE_URL || 'https://dorker-backend.onrender.com').trim().replace(/\/$/, '')
 const address = point => point?.formattedAddress || point?.address || point?.manualAddress || ''
 const isDhakaPoint = point => Number(point?.latitude) >= 23.6 && Number(point?.latitude) <= 23.95 && Number(point?.longitude) >= 90.3 && Number(point?.longitude) <= 90.55
+const savedPickup = () => {
+  try {
+    const point = JSON.parse(localStorage.getItem('dorkar-selected-location') || 'null')
+    return isDhakaPoint(point) ? { ...point, latitude: Number(point.latitude), longitude: Number(point.longitude), formattedAddress: point.formattedAddress || point.address || '' } : null
+  } catch { return null }
+}
 
 export default function RideBookingPage() {
   const session = readAuthSession()
-  const [pickup, setPickup] = useState(null)
+  const [pickup, setPickup] = useState(savedPickup)
+  const pickupChosen = useRef(false)
   const [destination, setDestination] = useState(null)
   const [rideType, setRideType] = useState('Bike')
   const [passengers, setPassengers] = useState(1)
@@ -17,6 +25,22 @@ export default function RideBookingPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  useEffect(() => {
+    if (!navigator.geolocation) return
+    let active = true
+    navigator.geolocation.getCurrentPosition(async result => {
+      const point = { latitude: result.coords.latitude, longitude: result.coords.longitude }
+      if (!active || pickupChosen.current || !isDhakaPoint(point)) return
+      try {
+        const place = await reverseGeocode(point.latitude, point.longitude, 'bn,en')
+        if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: place?.formattedAddress || `Dhaka · ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`, addressComponents: place?.address || {} })
+      } catch {
+        if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: `Dhaka · ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}` })
+      }
+    }, () => {}, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 })
+    return () => { active = false }
+  }, [])
+  const selectPickup = point => { pickupChosen.current = true; setPickup(point); setQuote(null) }
   const payload = () => ({ pickupLocation: address(pickup), dropoffLocation: address(destination), pickupLatitude: pickup?.latitude, pickupLongitude: pickup?.longitude, dropoffLatitude: destination?.latitude, dropoffLongitude: destination?.longitude, rideType, passengers, paymentMethod: 'CASH' })
   const request = async (path, method = 'POST') => {
     const response = await fetch(`${api}${path}`, { method, headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${session?.accessToken || ''}` }, body: JSON.stringify(payload()) })
@@ -26,5 +50,5 @@ export default function RideBookingPage() {
   }
   const estimate = async event => { event.preventDefault(); setError(''); setMessage(''); setQuote(null); if (!session?.accessToken) { setError('Sign in to see a fare and request a ride.'); return } if (!pickup?.latitude || !destination?.latitude) { setError('Set both map pins before estimating your fare.'); return } if (!isDhakaPoint(pickup) || !isDhakaPoint(destination)) { setError('Ride pickup and drop-off must both be within Dhaka city.'); return } setBusy(true); try { setQuote(await request('/api/v1/rides/estimate')) } catch (e) { setError(e.message) } finally { setBusy(false) } }
   const book = async () => { if (busy || !quote) return; if (!isDhakaPoint(pickup) || !isDhakaPoint(destination)) { setError('Ride pickup and drop-off must both be within Dhaka city.'); return } setBusy(true); setError(''); try { const result = await request('/api/v1/rides'); setMessage(`Ride request #${result?.id || ''} was submitted. You can track it in Order History.`); setQuote(null) } catch (e) { setError(e.message) } finally { setBusy(false) } }
-  return <section className="service-booking-page"><header className="service-booking-heading"><span className="eyebrow">DORKAR RIDE</span><h1>Where would you like to go?</h1><p>Pin your pickup and destination. Your estimate uses road distance and time.</p></header><div className="service-booking-grid"><div className="service-booking-map-column"><CustomerLocationPicker label="Ride pickup" value={pickup} onSelect={setPickup} compact/><CustomerLocationPicker label="Ride destination" value={destination} onSelect={setDestination} compact useStoredLocation={false}/></div><form className="service-booking-card" onSubmit={estimate}><label><span>Vehicle</span><select value={rideType} onChange={e => { setRideType(e.target.value); setQuote(null) }}><option>Bike</option><option>Economy car</option><option>Comfort car</option></select></label><label><span>Passengers</span><select value={passengers} onChange={e => setPassengers(Number(e.target.value))}>{[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n}</option>)}</select></label><div className="service-booking-route"><div><b>Pickup</b><span>{address(pickup) || 'Select a pickup pin'}</span></div><div><b>Destination</b><span>{address(destination) || 'Select a destination pin'}</span></div></div>{quote && <div className="service-booking-quote"><span>Estimated fare</span><strong>৳ {Number(quote.total).toLocaleString('en-BD')}</strong><small>{Number(quote.distanceKm).toFixed(1)} km road route · about {Math.ceil(quote.durationSeconds/60)} min</small></div>}{error && <p className="service-booking-error" role="alert">{error}</p>}{message && <p className="service-booking-success" role="status">{message}</p>}{quote ? <div className="service-booking-actions"><button type="button" className="secondary" onClick={() => setQuote(null)} disabled={busy}>Change trip</button><button type="button" onClick={book} disabled={busy}>{busy ? 'Requesting…' : 'Confirm ride · ৳ ' + Number(quote.total).toLocaleString('en-BD')}</button></div> : <button type="submit" disabled={busy}>{busy ? 'Calculating route…' : 'Get fare estimate'}</button>}{!session?.accessToken && <small className="service-booking-auth">You’ll need to <a href="/login?returnTo=%2Fride%2Fbooking">sign in</a> to request a ride.</small>}</form></div></section>
+  return <section className="service-booking-page"><header className="service-booking-heading"><span className="eyebrow">DORKAR RIDE</span><h1>Where would you like to go?</h1><p>Set pickup and destination on one map, then review your fare.</p></header><div className="service-booking-grid"><RideRouteMap pickup={pickup} destination={destination} onPickupChange={selectPickup} onDestinationChange={point => { setDestination(point); setQuote(null) }}/><form className="service-booking-card" onSubmit={estimate}><label><span>Vehicle</span><select value={rideType} onChange={e => { setRideType(e.target.value); setQuote(null) }}><option>Bike</option><option>Economy car</option><option>Comfort car</option></select></label><label><span>Passengers</span><select value={passengers} onChange={e => setPassengers(Number(e.target.value))}>{[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n}</option>)}</select></label><div className="service-booking-route"><div><b>Pickup</b><span>{address(pickup) || 'Choose pickup location'}</span></div><div><b>Destination</b><span>{address(destination) || 'Choose destination'}</span></div></div>{quote && <div className="service-booking-quote"><span>Estimated fare</span><strong>৳ {Number(quote.total).toLocaleString('en-BD')}</strong><small>{Number(quote.distanceKm).toFixed(1)} km {quote.approximateRoute ? 'approximate route estimate' : 'road route'} · about {Math.ceil(quote.durationSeconds/60)} min{quote.approximateRoute ? '. Road routing is temporarily unavailable.' : ''}</small></div>}{error && <p className="service-booking-error" role="alert">{error}</p>}{message && <p className="service-booking-success" role="status">{message}</p>}{quote ? <div className="service-booking-actions"><button type="button" className="secondary" onClick={() => setQuote(null)} disabled={busy}>Change trip</button><button type="button" onClick={book} disabled={busy}>{busy ? 'Requesting…' : 'Confirm ride · ৳ ' + Number(quote.total).toLocaleString('en-BD')}</button></div> : <button type="submit" disabled={busy}>{busy ? 'Calculating route…' : 'Get fare estimate'}</button>}{!session?.accessToken && <small className="service-booking-auth">You’ll need to <a href="/login?returnTo=%2Fride%2Fbooking">sign in</a> to request a ride.</small>}</form></div></section>
 }
