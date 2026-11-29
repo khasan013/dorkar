@@ -25,6 +25,7 @@
 .ride-route-map-legend{position:absolute;z-index:400;right:10px;top:10px;display:flex;gap:8px;padding:7px 9px;border:1px solid #ece8eb;border-radius:10px;background:#fffffff2;box-shadow:0 3px 9px #1112}
 .ride-route-map-legend span{display:flex;align-items:center;gap:5px;color:#34394b;font-size:10px;font-weight:700}
 .ride-route-map-legend i{width:20px;height:20px;font-size:9px}
+.ride-route-map-legend .route-key i{width:18px;height:0;border:0;border-top:3px solid #ef233c;border-radius:0;background:transparent}
 .ride-route-marker-wrap{display:grid;place-items:center;border:0;background:transparent}
 .ride-route-marker-wrap span{display:grid;place-items:center;width:31px;height:31px;border:3px solid #fff;border-radius:50%;background:#18a465;box-shadow:0 2px 8px #1115;color:#fff;font:800 12px 'Poppins','DM Sans',sans-serif}
 .ride-route-marker-wrap.destination span{background:#ef233c}

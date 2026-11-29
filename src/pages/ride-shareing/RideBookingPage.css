@@ -1,0 +1,11 @@
+.ride-vehicle-options{display:grid;gap:8px;margin:0;padding:0;border:0}
+.ride-vehicle-options legend{margin-bottom:7px;color:#4e566b;font-size:12px;font-weight:700}
+.ride-vehicle-options>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ride-vehicle-options button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:66px;padding:10px 11px;border:1px solid #e8e6eb;border-radius:12px;background:#fff;color:#171a2b;text-align:left;cursor:pointer}
+.ride-vehicle-options button:hover,.ride-vehicle-options button.selected{border-color:#ef233c;background:#fff5f7;box-shadow:0 0 0 2px #ef233c12}
+.ride-vehicle-options button:focus-visible{outline:3px solid #172033;outline-offset:2px}
+.ride-vehicle-options button>span{display:grid;min-width:0;gap:3px}
+.ride-vehicle-options button b{font-size:13px}
+.ride-vehicle-options button small{color:#70778b;font-size:10px}
+.ride-vehicle-options button strong{flex:0 0 auto;color:#d91b38;font-size:14px;white-space:nowrap}
+@media(max-width:500px){.ride-vehicle-options>div{grid-template-columns:1fr}.ride-vehicle-options button{min-height:58px}}

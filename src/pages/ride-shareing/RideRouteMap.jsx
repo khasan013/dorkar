@@ -114,7 +114,7 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
         {destinationPosition && <Marker position={destinationPosition} icon={destinationIcon} draggable eventHandlers={{ dragend: event => { const point = event.target.getLatLng(); place('destination', point.lat, point.lng) } }}/>}
         {routeGeometry.length > 1 && <><Polyline positions={routeGeometry} pathOptions={{ color: '#fff', weight: 9, opacity: .9 }}/><Polyline positions={routeGeometry} pathOptions={{ color: '#ef233c', weight: 5, opacity: .95 }}/></>}
       </MapContainer>
-      <div className="ride-route-map-legend"><span><i className="pickup">P</i> Pickup</span><span><i className="destination">D</i> Destination</span></div>
+      <div className="ride-route-map-legend"><span><i className="pickup">P</i> Pickup</span><span><i className="destination">D</i> Destination</span>{routeGeometry.length>1&&<span className="route-key"><i aria-hidden="true"/>Driving route</span>}</div>
     </div>
     <p className="ride-route-map-hint">Select a point above, then search or tap and drag its pin on the map.</p>
     {error && <p className="service-booking-error" role="alert">{error}</p>}
