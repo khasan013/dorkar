@@ -11,7 +11,19 @@ const tabs = [
   ['SECURITY', 'Security Logs'],
   ['AUDIT_HISTORY', 'Audit History'],
 ]
-const fmt = (date) => date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(date)) : '—'
+const logDateFormatter = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+})
+const fmt = (value) => {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : logDateFormatter.format(date)
+}
 const actorLabel = (row) => row.actorName || row.actorRole || 'System'
 
 export default function SystemLogsPage() {

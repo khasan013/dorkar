@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import dorkarLogo from '../../assets/D-Logo-transparent.png'
 import { readAuthSession, signOut } from '../../auth/session'
 import { adminRoleLabel, canAccessAdminPath } from '../../auth/adminRoles'
-import { getAdminDashboard, getAdminPartners, getAdminRequests, getAdminTickets } from '../../services/adminApi'
+import { getAdminDashboard, getAdminPartnerActivity, getAdminPartners, getAdminRequests, getAdminTickets } from '../../services/adminApi'
 import './DashboardPage.css'
 
 const serviceConfig = {
@@ -88,6 +88,7 @@ function AdminDashboardPage() {
   const [dashboard, setDashboard] = useState(null)
   const [requests, setRequests] = useState([])
   const [partners, setPartners] = useState([])
+  const [partnerActivity, setPartnerActivity] = useState([])
   const [tickets, setTickets] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -103,10 +104,11 @@ function AdminDashboardPage() {
       const role = String(session.user?.role || '').toUpperCase()
       const hasOperationsScope = ['ADMIN', 'SUPER_ADMIN', 'OPERATIONS_ADMIN'].includes(role)
       const hasSupportScope = ['ADMIN', 'SUPER_ADMIN', 'SUPPORT_ADMIN'].includes(role)
-      const [overview, requestResult, partnerResult, ticketResult] = await Promise.allSettled([
+      const [overview, requestResult, partnerResult, activityResult, ticketResult] = await Promise.allSettled([
         getAdminDashboard(session.accessToken, controller.signal),
         hasOperationsScope ? getAdminRequests(session.accessToken, controller.signal) : Promise.resolve([]),
         hasOperationsScope ? getAdminPartners(session.accessToken, controller.signal) : Promise.resolve([]),
+        hasOperationsScope ? getAdminPartnerActivity(session.accessToken, controller.signal) : Promise.resolve([]),
         hasSupportScope ? getAdminTickets(session.accessToken, controller.signal) : Promise.resolve([]),
       ])
 
@@ -114,8 +116,9 @@ function AdminDashboardPage() {
       setDashboard(overview.value || {})
       setRequests(requestResult.status === 'fulfilled' && Array.isArray(requestResult.value) ? requestResult.value : [])
       setPartners(partnerResult.status === 'fulfilled' && Array.isArray(partnerResult.value) ? partnerResult.value : [])
+      setPartnerActivity(activityResult.status === 'fulfilled' && Array.isArray(activityResult.value) ? activityResult.value : [])
       setTickets(ticketResult.status === 'fulfilled' && Array.isArray(ticketResult.value) ? ticketResult.value : [])
-      const optionalErrors = [requestResult, partnerResult, ticketResult].filter((result) => result.status === 'rejected')
+      const optionalErrors = [requestResult, partnerResult, activityResult, ticketResult].filter((result) => result.status === 'rejected')
       if (optionalErrors.length) setError('Some dashboard panels could not load. The available totals are still shown.')
     } catch (requestError) {
       if (requestError?.status === 401) {
@@ -158,6 +161,13 @@ function AdminDashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => {
+    const timer = window.setInterval(() => loadData({ quiet: true }), 30000)
+    return () => window.clearInterval(timer)
+    // Auth token is stable for the lifetime of the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const requestCounts = useMemo(() => {
     const counts = Object.fromEntries(Object.keys(serviceConfig).map((key) => [key, 0]))
     requests.forEach((request) => {
@@ -173,6 +183,10 @@ function AdminDashboardPage() {
 
   const pendingPartners = partners.filter((partner) => String(partner?.status || '').toUpperCase() === 'PENDING').length
   const openTickets = tickets.filter((ticket) => !['CLOSED', 'RESOLVED'].includes(String(ticket?.status || '').toUpperCase())).length
+  const sortedPartnerActivity = [...partnerActivity].sort((a, b) => Number(Boolean(b.active)) - Number(Boolean(a.active)) || String(a.typeLabel || '').localeCompare(String(b.typeLabel || '')) || String(a.businessName || '').localeCompare(String(b.businessName || '')))
+  const activePartnerCount = partnerActivity.filter((partner) => partner.active).length
+  const offlinePartnerCount = partnerActivity.filter((partner) => partner.status === 'OFFLINE').length
+  const pendingPartnerCount = partnerActivity.filter((partner) => ['PENDING', 'DISABLED'].includes(partner.status)).length
   const activeSection = window.location.pathname.split('/')[2] || 'dashboard'
   const activeLabel = menuGroups.flatMap((group) => group.items).find(([id]) => id === activeSection)?.[1]
   const sectionTitle = activeSection === 'dashboard' ? 'Admin Dashboard' : activeLabel || 'Admin Dashboard'
@@ -252,6 +266,12 @@ function AdminDashboardPage() {
 
             <section className="admin-service-summary" aria-label="Service performance">
               {Object.entries(serviceConfig).map(([key, service]) => <article className="admin-service-card" key={key} style={{ '--service-color': service.color }}><span className="admin-service-icon"><Icon name={service.icon}/></span><div><b>{service.label}</b><small>{loading ? 'Loading activity…' : `${formatCount(requestCounts[key])} requests`}</small></div><a href="#service-breakdown" aria-label={`View ${service.label} summary`}></a></article>)}
+            </section>
+
+            <section className="admin-panel admin-presence-panel" aria-labelledby="partner-presence-title">
+              <div className="admin-panel-heading"><div><h2 id="partner-presence-title">Partner availability</h2><p>Restaurants and both rider teams, active accounts first · refreshes every 30 seconds</p></div><a href="/admin/drivers">Manage partners</a></div>
+              <div className="admin-presence-summary" aria-label="Partner availability totals"><span><i className="is-active"/><b>{loading ? '…' : formatCount(activePartnerCount)}</b> Active</span><span><i className="is-offline"/><b>{loading ? '…' : formatCount(offlinePartnerCount)}</b> Offline</span><span><i className="is-pending"/><b>{loading ? '…' : formatCount(pendingPartnerCount)}</b> Pending / disabled</span></div>
+              {loading ? <div className="admin-table-loading"><i/><i/><i/></div> : sortedPartnerActivity.length ? <div className="admin-table-wrap"><table className="admin-table admin-presence-table"><thead><tr><th>Partner</th><th>Type</th><th>Phone</th><th>Area</th><th>Availability</th><th>Application</th></tr></thead><tbody>{sortedPartnerActivity.map((partner) => <tr key={partner.id}><td><b>{partner.businessName || partner.name || 'Partner'}</b><small className="admin-presence-contact">{partner.name || '—'}</small></td><td>{partner.typeLabel || 'Partner'}</td><td>{partner.phone || '—'}</td><td>{partner.location || '—'}</td><td><span className={`admin-presence-status ${String(partner.status || '').toLowerCase()}`}><i/>{String(partner.status || 'UNKNOWN').replaceAll('_', ' ')}</span></td><td>{String(partner.applicationStatus || 'UNKNOWN').replaceAll('_', ' ')}</td></tr>)}</tbody></table></div> : <div className="admin-empty-state"><span><Icon name="driver" size={24}/></span><b>No partner accounts found</b><p>Restaurants and riders will appear here when they have an admin partner account.</p></div>}
             </section>
 
             <section className="admin-panel admin-recent-panel" id="recent-requests"><div className="admin-panel-heading"><div><h2>Recent service requests</h2><p>Latest activity across Dorkar services</p></div><a href="/admin/orders">View all</a></div>{loading ? <div className="admin-table-loading"><i/><i/><i/></div> : recentRequests.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Reference</th><th>Service</th><th>Amount</th><th>Status</th><th>Received</th></tr></thead><tbody>{recentRequests.map((request) => { const service = serviceConfig[String(request.serviceType || '').toUpperCase()] || { label: 'Service', color: '#687087', icon: 'clipboard' }; return <tr key={request.id}><td><b>#{request.id}</b></td><td><span className="admin-table-service" style={{ '--service-color': service.color }}><Icon name={service.icon} size={15}/>{service.label}</span></td><td>{formatMoney(request.amount)}</td><td><span className={`admin-status-badge ${String(request.status || '').toLowerCase()}`}>{String(request.status || 'Unknown').replaceAll('_', ' ')}</span></td><td>{formatDate(request.createdAt)}</td></tr> })}</tbody></table></div> : <div className="admin-empty-state"><span><Icon name="clipboard" size={24}/></span><b>No service requests yet</b><p>When customers submit requests, recent activity will appear here.</p></div>}</section>

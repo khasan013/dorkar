@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getPostLoginPath, saveAuthSession } from './session'
+import { toBangladeshE164 } from './phone'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://dorker-backend.onrender.com').trim().replace(/\/$/, '')
 
@@ -64,13 +65,18 @@ export default function AuthForm({ path }) {
   const submit = async (event) => {
     event.preventDefault()
     setError('')
+    const phone = toBangladeshE164(values.phone)
+    if (!phone) {
+      setError('Enter a valid Bangladesh mobile number, such as 01XXXXXXXXX or +8801XXXXXXXXX.')
+      return
+    }
     setSubmitting(true)
 
     try {
       const endpoint = isRegister ? 'register' : 'login'
       const payload = isRegister
-        ? { name: values.name.trim(), phone: values.phone.trim(), email: values.email.trim() || null, bloodGroup: values.bloodGroup || null, dateOfBirth: values.dateOfBirth, gender: values.gender || null, willingToDonate: Boolean(values.willingToDonate), password: values.password }
-        : { phone: values.phone.trim(), password: values.password }
+        ? { name: values.name.trim(), phone, email: values.email.trim() || null, bloodGroup: values.bloodGroup || null, dateOfBirth: values.dateOfBirth, gender: values.gender || null, willingToDonate: Boolean(values.willingToDonate), password: values.password }
+        : { phone, password: values.password }
       const response = await fetch(API_BASE_URL + '/api/v1/auth/' + endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -111,7 +117,7 @@ export default function AuthForm({ path }) {
         </label>}
         <label className="form-field">
           <span>Phone number</span>
-          <input name="phone" value={values.phone} onChange={update} placeholder="01XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" pattern="(?:\+?88)?01[3-9][0-9]{8}" title="Enter a valid Bangladesh mobile number" required/>
+          <input name="phone" value={values.phone} onChange={update} placeholder="01XXXXXXXXX or +8801XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} title="Enter a Bangladesh number with or without the +880 country code" required/>
         </label>
         {isRegister && <label className="form-field">
           <span>Email address <small>(optional)</small></span>
