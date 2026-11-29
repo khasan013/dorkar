@@ -7,6 +7,7 @@ import './RideRouteMap.css'
 
 const DHAKA_BOUNDS = [[23.6, 90.3], [23.95, 90.55]]
 const DHAKA_CENTER = [23.8103, 90.4125]
+const EMPTY_ROUTE = []
 const isDhakaPoint = (lat, lng) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Number(lat) >= DHAKA_BOUNDS[0][0] && Number(lat) <= DHAKA_BOUNDS[1][0] && Number(lng) >= DHAKA_BOUNDS[0][1] && Number(lng) <= DHAKA_BOUNDS[1][1]
 const markerIcon = type => L.divIcon({ className: `ride-route-marker-wrap ${type}`, html: `<span>${type === 'pickup' ? 'P' : 'D'}</span>`, iconSize: [34, 42], iconAnchor: [17, 39] })
 const pickupIcon = markerIcon('pickup')
@@ -18,18 +19,20 @@ function MapInteractions({ active, onPlace }) {
   return null
 }
 
-function RouteViewport({ pickup, destination }) {
+function RouteViewport({ pickup, destination, routeGeometry }) {
   const map = useMap()
   useEffect(() => {
     const points = [pickup, destination].filter(point => point && isDhakaPoint(point.latitude, point.longitude)).map(point => [Number(point.latitude), Number(point.longitude)])
+    if (routeGeometry.length > 1) points.push(...routeGeometry)
     if (points.length === 2) map.fitBounds(points, { padding: [48, 48], maxZoom: 15 })
+    else if (points.length > 2) map.fitBounds(points, { padding: [48, 48], maxZoom: 15 })
     else if (points.length === 1) map.setView(points[0], 15)
     else map.setView(DHAKA_CENTER, 12)
-  }, [map, pickup, destination])
+  }, [map, pickup, destination, routeGeometry])
   return null
 }
 
-export default function RideRouteMap({ pickup, destination, onPickupChange, onDestinationChange }) {
+export default function RideRouteMap({ pickup, destination, routeGeometry = EMPTY_ROUTE, onPickupChange, onDestinationChange }) {
   const [active, setActive] = useState('pickup')
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
@@ -106,10 +109,10 @@ export default function RideRouteMap({ pickup, destination, onPickupChange, onDe
       <MapContainer center={center} zoom={12} minZoom={10} maxBounds={DHAKA_BOUNDS} maxBoundsViscosity={1} scrollWheelZoom>
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
         <MapInteractions active={active} onPlace={place}/>
-        <RouteViewport pickup={pickup} destination={destination}/>
+        <RouteViewport pickup={pickup} destination={destination} routeGeometry={routeGeometry}/>
         {pickupPosition && <Marker position={pickupPosition} icon={pickupIcon} draggable eventHandlers={{ dragend: event => { const point = event.target.getLatLng(); place('pickup', point.lat, point.lng) } }}/>}
         {destinationPosition && <Marker position={destinationPosition} icon={destinationIcon} draggable eventHandlers={{ dragend: event => { const point = event.target.getLatLng(); place('destination', point.lat, point.lng) } }}/>}
-        {pickupPosition && destinationPosition && <Polyline positions={[pickupPosition, destinationPosition]} pathOptions={{ color: '#ef233c', weight: 3, dashArray: '7 8', opacity: .7 }}/>}
+        {routeGeometry.length > 1 && <><Polyline positions={routeGeometry} pathOptions={{ color: '#fff', weight: 9, opacity: .9 }}/><Polyline positions={routeGeometry} pathOptions={{ color: '#ef233c', weight: 5, opacity: .95 }}/></>}
       </MapContainer>
       <div className="ride-route-map-legend"><span><i className="pickup">P</i> Pickup</span><span><i className="destination">D</i> Destination</span></div>
     </div>
