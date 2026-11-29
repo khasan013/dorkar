@@ -1,0 +1,8 @@
+.public-parcel-section{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr);align-items:center;gap:30px;margin:28px 0 8px;padding:clamp(24px,4vw,48px);overflow:hidden;border:1px solid #f1dfe5;border-radius:22px;background:linear-gradient(115deg,#fff8fa,#fff0f2)}
+.public-parcel-copy{max-width:650px}
+.public-parcel-copy h2{margin:15px 0 10px;color:#151626;font:800 clamp(24px,3vw,34px)/1.2 Manrope,sans-serif;letter-spacing:-.8px}
+.public-parcel-copy p{max-width:600px;margin:0;color:#65708a;font-size:15px;line-height:1.65}
+.public-parcel-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.public-parcel-copy>small{display:block;margin-top:14px;color:#737b8d;font-size:12px}
+.public-parcel-section>img{width:100%;max-width:320px;max-height:230px;justify-self:center;object-fit:contain}
+@media(max-width:640px){.public-parcel-section{grid-template-columns:1fr;gap:12px;padding:24px 20px}.public-parcel-section>img{grid-row:1;width:min(55%,220px);max-height:150px}.public-parcel-copy h2{font-size:25px}.public-parcel-copy p{font-size:14px}.public-parcel-actions{display:grid;grid-template-columns:1fr}.public-parcel-actions .button{width:100%}}

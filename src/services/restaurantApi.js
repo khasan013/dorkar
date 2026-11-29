@@ -1,10 +1,15 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://dorker-backend.onrender.com').trim().replace(/\/$/, '')
 
-export async function getPublicRestaurants(signal, location) {
-  const nearby = location?.latitude != null && location?.longitude != null
-  const path = nearby
-    ? `/api/v1/food/restaurants/nearby?latitude=${encodeURIComponent(location.latitude)}&longitude=${encodeURIComponent(location.longitude)}`
-    : '/api/v1/food/restaurants'
+function restaurantRows(result) {
+  const payload = result?.data ?? result
+  if (Array.isArray(payload)) return payload
+  for (const key of ['restaurants', 'items', 'content', 'results']) {
+    if (Array.isArray(payload?.[key])) return payload[key]
+  }
+  return []
+}
+
+async function fetchRestaurants(path, signal) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: { Accept: 'application/json' },
     signal,
@@ -13,9 +18,24 @@ export async function getPublicRestaurants(signal, location) {
   if (!response.ok || result?.success === false) {
     throw new Error(result?.message || `Restaurants could not be loaded (HTTP ${response.status})`)
   }
-  const rows = result?.data ?? result
-  if (!Array.isArray(rows)) return []
-  return rows
+  return restaurantRows(result)
+}
+
+export async function getPublicRestaurants(signal, location) {
+  const nearby = location?.latitude != null && location?.longitude != null
+  if (nearby) {
+    try {
+      const rows = await fetchRestaurants(
+        `/api/v1/food/restaurants/nearby?latitude=${encodeURIComponent(location.latitude)}&longitude=${encodeURIComponent(location.longitude)}`,
+        signal,
+      )
+      if (rows.length) return rows
+    } catch (error) {
+      if (error.name === 'AbortError') throw error
+      // Keep the public catalog usable when nearby routing is unavailable.
+    }
+  }
+  return fetchRestaurants('/api/v1/food/restaurants', signal)
 }
 
 export async function getPublicRestaurant(slug, signal) {

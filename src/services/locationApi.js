@@ -25,7 +25,7 @@ export function reverseGeocode(latitude, longitude, language = 'bn,en', signal) 
 
 export function searchLocations(query, language = 'bn,en', signal) {
   const params = new URLSearchParams({ q: query, language })
-  return request(`/api/v1/location/search?${params}`, { signal })
+  return request(`/api/v1/location/search/dhaka?${params}`, { signal })
 }
 
 export function getDeliveryLocations(signal) {

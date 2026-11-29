@@ -8,6 +8,9 @@ import './CustomerLocationPicker.css'
 
 const markerIcon = L.divIcon({ className: 'customer-map-marker-wrap', html: '<span class="customer-map-marker"></span>', iconSize: [28, 36], iconAnchor: [14, 34] })
 const storedLocation = () => { try { return JSON.parse(localStorage.getItem('dorkar-selected-location') || 'null') } catch { return null } }
+const DHAKA_BOUNDS = [[23.6, 90.3], [23.95, 90.55]]
+const isDhakaPoint = (latitude, longitude) => Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && Number(latitude) >= DHAKA_BOUNDS[0][0] && Number(latitude) <= DHAKA_BOUNDS[1][0] && Number(longitude) >= DHAKA_BOUNDS[0][1] && Number(longitude) <= DHAKA_BOUNDS[1][1]
+const DHAKA_CENTER = [23.8103, 90.4125]
 
 function MapEvents({ onMove }) {
   useMapEvents({ click: event => onMove([Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6))]) })
@@ -28,7 +31,11 @@ const detailFields = [
 export default function CustomerLocationPicker({ label = 'Delivery location', value, onSelect, compact = false, useStoredLocation = true, allowSave = true }) {
   const signedIn = allowSave && Boolean(readAuthSession()?.accessToken)
   const saved = storedLocation()
-  const [point, setPoint] = useState(() => value?.latitude != null && value?.longitude != null ? [Number(value.latitude), Number(value.longitude)] : useStoredLocation && saved?.latitude != null ? [saved.latitude, saved.longitude] : null)
+  const [point, setPoint] = useState(() => {
+    const latitude = value?.latitude ?? (useStoredLocation ? saved?.latitude : null)
+    const longitude = value?.longitude ?? (useStoredLocation ? saved?.longitude : null)
+    return isDhakaPoint(latitude, longitude) ? [Number(latitude), Number(longitude)] : null
+  })
   const [address, setAddress] = useState(value?.formattedAddress || value?.address || (useStoredLocation ? saved?.formattedAddress || saved?.address : '') || '')
   const [parts, setParts] = useState(value?.addressComponents || {})
   const [details, setDetails] = useState(() => Object.fromEntries(detailFields.map(([key]) => [key, value?.[key] || (useStoredLocation ? saved?.[key] : '') || ''])))
@@ -38,9 +45,9 @@ export default function CustomerLocationPicker({ label = 'Delivery location', va
   const [error, setError] = useState('')
   const [savedLocations, setSavedLocations] = useState([])
   const [saveLabel, setSaveLabel] = useState('HOME')
-  const position = useMemo(() => point || [20, 0], [point])
+  const position = useMemo(() => point || DHAKA_CENTER, [point])
 
-  const move = useCallback(next => { setPoint(next); setError('') }, [])
+  const move = useCallback(next => { if (!isDhakaPoint(next[0], next[1])) { setError('Dorkar currently serves Dhaka only. Choose a point inside Dhaka city.'); return } setPoint(next); setError('') }, [])
   useEffect(() => {
     if (!point) return undefined
     let active = true
@@ -73,12 +80,14 @@ export default function CustomerLocationPicker({ label = 'Delivery location', va
     event.preventDefault()
     if (!query.trim()) return
     setBusy(true); setError(''); setResults([])
-    try { setResults(await searchLocations(query.trim())) }
+    try { const places = await searchLocations(query.trim()); const dhakaPlaces = (Array.isArray(places) ? places : []).filter(item => isDhakaPoint(item.latitude, item.longitude)); setResults(dhakaPlaces); if (!dhakaPlaces.length) setError('No Dhaka locations match that search. Try a Dhaka street, area, or landmark.') }
     catch (reason) { setError(reason.message || 'Search is unavailable right now.') }
     finally { setBusy(false) }
   }
 
   const chooseSaved = location => {
+    if (location.latitude != null && location.longitude != null && !isDhakaPoint(location.latitude, location.longitude)) { setError('This saved address is outside Dhaka. Choose a Dhaka address.'); return }
+    setError('')
     setAddress(location.address || '')
     setParts(location.addressComponents || {})
     setDetails(Object.fromEntries(detailFields.map(([key]) => [key, location[key] || ''])))
