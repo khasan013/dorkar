@@ -29,7 +29,7 @@ function cartFromServer(remote) {
     restaurantId: remote.restaurantId,
     restaurantName: remote.restaurantName,
     items: remote.items.map(item => ({
-      slug: item.slug,
+      slug: item.slug || item.itemId,
       name: item.name,
       quantity: Number(item.quantity || 1),
       price: Number(item.unitPrice ?? item.price ?? 0),
@@ -219,7 +219,6 @@ export function FoodCheckoutOrderPage() {
     if (!validPhone(phone)) { setFormError('Enter a valid Bangladesh mobile number.'); return }
     setSubmitting(true)
     try {
-      await updateFoodCart({ restaurantId: state.cart.restaurantId, items: state.cart.items.map(item => ({ itemId: item.slug, quantity: item.quantity })) }, state.token)
       const order = await checkoutFoodCart({
         deliveryAddress: address.trim(),
         contactPhone: normalizedPhone(phone),
@@ -244,7 +243,7 @@ export function FoodCheckoutOrderPage() {
     {!state.token && <div className="food-order-empty"><b>Sign in to place your order</b><p>Your cart is saved on this device. Sign in to attach it to your account and continue.</p><button className="button primary" type="button" onClick={() => redirectToLogin('/checkout')}>Sign in to continue</button></div>}
     {state.cart?.items?.length > 0 && <div className="food-checkout-layout">
       <form className="food-checkout-form" onSubmit={placeOrder}>
-        <section className="food-checkout-card"><h2>Delivery address</h2><CustomerLocationPicker compact label="Delivery address" value={location} onSelect={locationForOrder}/><label className="food-order-field"><span>Delivery address</span><input value={address} onChange={event => setLocation(current => ({ ...(current || {}), latitude: null, longitude: null, address: event.target.value, formattedAddress: event.target.value }))} placeholder="House, road, area" required maxLength={240}/></label><label className="food-order-field"><span>Delivery note <small>Optional</small></span><textarea value={note} onChange={event => setNote(event.target.value)} placeholder="Apartment, floor, or instructions for the rider" rows="3" maxLength={500}/></label></section>
+        <section className="food-checkout-card"><h2>Delivery location</h2><CustomerLocationPicker compact label="Delivery location" value={location} onSelect={locationForOrder} showAddressDetails={false}/><div className="food-checkout-detected-address"><span>Detected delivery address</span><b>{address || 'Choose your location on the map'}</b><small>Address and delivery coordinates update together when you select a location.</small></div><label className="food-order-field"><span>Delivery note <small>Optional</small></span><textarea value={note} onChange={event => setNote(event.target.value)} placeholder="Apartment, floor, or instructions for the rider" rows="3" maxLength="500"/></label></section>
         <section className="food-checkout-card"><h2>Contact phone</h2><label className="food-order-field"><span>Phone number</span><input value={phone} onChange={event => { setPhoneEdited(true); setPhone(event.target.value) }} placeholder="01XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={Boolean(phone && !validPhone(phone) && phoneEdited)}/></label><small className="food-account-phone-hint">Prefilled from your Dorkar account. You can change it for this order.</small></section>
         <section className="food-checkout-card"><h2>Payment method</h2><div className="food-payment-options">{PAYMENT_METHODS.map(([value, label]) => <label key={value}><input type="radio" name="food-payment" checked={paymentMethod === value} onChange={() => setPaymentMethod(value)}/><span>{label}</span></label>)}</div></section>
         <ErrorNotice>{formError || state.error}</ErrorNotice>
