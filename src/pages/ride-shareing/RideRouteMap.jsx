@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import L from 'leaflet'
 import { MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { reverseGeocode, searchLocations } from '../../services/locationApi'
+import { locationFallback, locationLabel, reverseGeocode, searchLocations } from '../../services/locationApi'
 import 'leaflet/dist/leaflet.css'
 import './RideRouteMap.css'
 
@@ -12,7 +12,7 @@ const isDhakaPoint = (lat, lng) => Number.isFinite(Number(lat)) && Number.isFini
 const markerIcon = type => L.divIcon({ className: `ride-route-marker-wrap ${type}`, html: `<span>${type === 'pickup' ? 'P' : 'D'}</span>`, iconSize: [34, 42], iconAnchor: [17, 39] })
 const pickupIcon = markerIcon('pickup')
 const destinationIcon = markerIcon('destination')
-const labelOf = point => point?.formattedAddress || point?.address || point?.manualAddress || ''
+const labelOf = point => locationLabel(point)
 
 function MapInteractions({ active, onPlace }) {
   useMapEvents({ click: event => onPlace(active, event.latlng.lat, event.latlng.lng) })
@@ -38,6 +38,7 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
   const [results, setResults] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [searching, setSearching] = useState(false)
   const selected = active === 'pickup' ? pickup : destination
   const onChange = active === 'pickup' ? onPickupChange : onDestinationChange
   const center = selected && isDhakaPoint(selected.latitude, selected.longitude) ? [Number(selected.latitude), Number(selected.longitude)] : DHAKA_CENTER
@@ -49,29 +50,45 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
     const point = { latitude: Number(latitude), longitude: Number(longitude) }
     try {
       const found = preset || await reverseGeocode(point.latitude, point.longitude, 'bn,en')
-      point.formattedAddress = found?.formattedAddress || `Dhaka · ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`
+      point.formattedAddress = found?.formattedAddress || locationFallback(point.latitude, point.longitude)
       point.address = point.formattedAddress
       point.addressComponents = found?.address || {}
     } catch {
-      point.formattedAddress = `Dhaka · ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`
+      point.formattedAddress = locationFallback(point.latitude, point.longitude)
       point.address = point.formattedAddress
     }
     onChange(point)
     setBusy(false)
   }
 
-  const search = async event => {
-    event.preventDefault()
-    if (!query.trim()) return
-    setBusy(true); setError(''); setResults([])
-    try {
-      const matches = await searchLocations(query.trim(), 'bn,en')
-      const insideDhaka = (Array.isArray(matches) ? matches : []).filter(item => isDhakaPoint(item.latitude, item.longitude))
-      setResults(insideDhaka)
-      if (!insideDhaka.length) setError('No Dhaka places matched. Search a local street, area, or landmark.')
-    } catch (reason) { setError(reason.message || 'Location search is unavailable right now.') }
-    finally { setBusy(false) }
-  }
+  useEffect(() => {
+    const term = query.trim()
+    if (term.length < 3) { setResults([]); setSearching(false); setError(''); return undefined }
+    setResults([])
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      setSearching(true); setError('')
+      try {
+        const matches = await searchLocations(term, 'bn,en', controller.signal)
+        const insideDhaka = (Array.isArray(matches) ? matches : []).filter(item => isDhakaPoint(item.latitude, item.longitude))
+        const normalized = term.toLocaleLowerCase()
+        const ranked = insideDhaka.map((item, index) => {
+          const name = String(item.placeName || '').toLocaleLowerCase()
+          const address = String(item.formattedAddress || '').toLocaleLowerCase()
+          const score = name === normalized ? 100 : name.startsWith(normalized) ? 80 : name.includes(normalized) ? 60 : address.includes(normalized) ? 40 : 0
+          return { item, index, score }
+        }).sort((a, b) => b.score - a.score || a.index - b.index).map(entry => entry.item)
+        setResults(ranked)
+        if (!ranked.length) setError('No Dhaka places matched. Try a nearby area, street, or landmark.')
+      } catch (reason) {
+        if (reason.name !== 'AbortError') setError(reason.message || 'Location search is unavailable right now.')
+      } finally { if (!controller.signal.aborted) setSearching(false) }
+    }, 450)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [query])
+
+  const search = event => { event.preventDefault(); if (results.length) place(active, results[0].latitude, results[0].longitude, results[0]) }
+  const chooseResult = item => { setQuery(''); setResults([]); place(active, item.latitude, item.longitude, item) }
 
   const useCurrentLocation = () => {
     setError('')
@@ -99,11 +116,11 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
     <div className="ride-route-search-wrap">
       <form className="ride-route-search" onSubmit={search}>
         <label className="sr-only" htmlFor="ride-route-search-input">Search for a Dhaka location</label>
-        <input id="ride-route-search-input" value={query} onChange={event => setQuery(event.target.value)} placeholder={`Search ${active === 'pickup' ? 'pickup' : 'destination'} in Dhaka`} />
-        <button type="submit" disabled={busy || !query.trim()}>{busy ? 'Searching…' : 'Search'}</button>
+        <input id="ride-route-search-input" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && results.length) { event.preventDefault(); search(event) } if (event.key === 'Escape') setResults([]) }} placeholder={`Search ${active === 'pickup' ? 'pickup' : 'destination'} in Dhaka`} autoComplete="off" aria-autocomplete="list" aria-controls="ride-route-results" />
+        <span className="ride-route-search-status" aria-live="polite">{searching ? 'Searching…' : query.trim().length < 3 ? 'Type 3+ characters' : results.length ? `${results.length} places` : ''}</span>
         {active === 'pickup' && <button className="ride-route-current" type="button" onClick={useCurrentLocation} disabled={busy}>◎ Current location</button>}
       </form>
-      {results.length > 0 && <div className="ride-route-results" role="listbox" aria-label="Dhaka location search results">{results.map((item, index) => <button type="button" key={`${item.latitude}-${item.longitude}-${index}`} onClick={() => { setQuery(''); place(active, item.latitude, item.longitude, item) }}><b>{item.placeName || item.formattedAddress}</b><span>{item.formattedAddress}</span></button>)}</div>}
+      {results.length > 0 && <div id="ride-route-results" className="ride-route-results" role="listbox" aria-label="Dhaka location search results">{results.map((item, index) => <button type="button" role="option" aria-selected="false" key={`${item.latitude}-${item.longitude}-${index}`} onClick={() => chooseResult(item)}><b>{index === 0 ? 'Best match · ' : ''}{item.placeName || item.formattedAddress}</b><span>{item.formattedAddress}</span></button>)}</div>}
     </div>
     <div className="ride-route-map">
       <MapContainer center={center} zoom={12} minZoom={10} maxBounds={DHAKA_BOUNDS} maxBoundsViscosity={1} scrollWheelZoom>

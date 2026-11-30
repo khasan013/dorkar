@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { readAuthSession } from '../../auth/session'
 import { adminRoleDefinitions, adminRoleLabel } from '../../auth/adminRoles'
 import {
@@ -14,10 +14,9 @@ const partnerTabs = [
   { id: 'restaurants', label: 'Restaurants', icon: 'food', type: 'RESTAURANT' },
   { id: 'riders', label: 'Delivery Riders', icon: 'driver', type: 'DELIVERY' },
   { id: 'drivers', label: 'Ride-share Drivers', icon: 'car', type: 'RIDE' },
-  { id: 'parcel-riders', label: 'Parcel Riders', icon: 'driver', type: 'PARCEL_RIDER' },
 ]
 const roleIcons = { SUPER_ADMIN: 'shield', OPERATIONS_ADMIN: 'grid', FINANCE_ADMIN: 'card', SUPPORT_ADMIN: 'help', RIDE_ADMIN: 'car', FOOD_ADMIN: 'food', PARCEL_ADMIN: 'box', BLOOD_ADMIN: 'blood' }
-const partnerTypeNames = { RESTAURANT: 'Restaurant', DELIVERY: 'Food delivery rider', RIDE: 'Ride-share driver', PARCEL_RIDER: 'Parcel rider' }
+const partnerTypeNames = { RESTAURANT: 'Restaurant', DELIVERY: 'Food delivery rider', RIDE: 'Ride-share driver' }
 const dateLabel = value => value && !Number.isNaN(Date.parse(value))
   ? new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value))
   : '—'
@@ -47,9 +46,9 @@ export default function AdminRolesPage() {
   const [roleTargetId, setRoleTargetId] = useState('')
   const [roleTargetValue, setRoleTargetValue] = useState('')
   const pageSize = 7
-  const openPartnerForm = type => { setRestaurantPin({ latitude: '', longitude: '' }); setFormType(type) }
+  const openPartnerForm = type => { setFormError(''); setRestaurantPin({ latitude: '', longitude: '' }); setFormType(type) }
 
-  const loadPageData = async signal => {
+  const loadPageData = useCallback(async signal => {
     setLoading(true)
     setError('')
     try {
@@ -70,18 +69,13 @@ export default function AdminRolesPage() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }
+  }, [session?.accessToken])
 
   useEffect(() => {
     const controller = new AbortController()
-    loadPageData(controller.signal)
-    // Refreshes are triggered after successful status changes and applications.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    setFormError('')
-  }, [formType])
+    const loadTimer = window.setTimeout(() => loadPageData(controller.signal), 0)
+    return () => { window.clearTimeout(loadTimer); controller.abort() }
+  }, [loadPageData])
 
   const activeTab = partnerTabs.find(item => item.id === tab)
   const selectedPartners = tab === 'roles' ? [] : partners.filter(item => String(item.partnerType || '').toUpperCase() === activeTab?.type)
@@ -104,7 +98,6 @@ export default function AdminRolesPage() {
     RESTAURANT: partners.filter(item => String(item.partnerType || '').toUpperCase() === 'RESTAURANT').length,
     DELIVERY: partners.filter(item => String(item.partnerType || '').toUpperCase() === 'DELIVERY').length,
     RIDE: partners.filter(item => String(item.partnerType || '').toUpperCase() === 'RIDE').length,
-    PARCEL_RIDER: partners.filter(item => String(item.partnerType || '').toUpperCase() === 'PARCEL_RIDER').length,
   }
 
   const submitApplication = async event => {
@@ -168,7 +161,7 @@ export default function AdminRolesPage() {
       await loadPageData()
       setFormType('')
       setNotice(`${partnerTypeNames[formType]} account created for ${name}. Share the temporary password securely; it must be changed after first sign-in.`)
-      if (created?.id) setTab(formType === 'RESTAURANT' ? 'restaurants' : formType === 'DELIVERY' ? 'riders' : formType === 'PARCEL_RIDER' ? 'parcel-riders' : 'drivers')
+      if (created?.id) setTab(formType === 'RESTAURANT' ? 'restaurants' : formType === 'DELIVERY' ? 'riders' : 'drivers')
     } catch (requestError) {
       setFormError(requestError instanceof TypeError
         ? 'Could not connect to the backend. Check your connection and try again.'
@@ -224,7 +217,7 @@ export default function AdminRolesPage() {
         <article className="orange"><span><AdminIcon name="car" size={22}/></span><div><small>Ride-share Driver Applications</small><b>{loading ? '—' : applicationCounts.RIDE.toLocaleString('en-BD')}</b><i>Partner applications</i></div></article>
       </section>
 
-      <section className="admin-access-quick-add"><div><span className="admin-access-quick-icon"><AdminIcon name="driver" size={20}/></span><span><b>Quick Add Partner</b><small>Add accounts for food delivery, parcel delivery, or ride-share work.</small></span></div><div className="admin-access-quick-actions"><button className="restaurant" type="button" onClick={() => openPartnerForm('RESTAURANT')}><AdminIcon name="food" size={16}/>Add Restaurant</button><button className="delivery" type="button" onClick={() => openPartnerForm('DELIVERY')}><AdminIcon name="driver" size={16}/>Add Food Rider</button><button className="rideshare" type="button" onClick={() => openPartnerForm('RIDE')}><AdminIcon name="car" size={16}/>Add Ride-share Driver</button><button className="delivery" type="button" onClick={() => openPartnerForm('PARCEL_RIDER')}><AdminIcon name="driver" size={16}/>Add Parcel Rider</button></div></section>
+      <section className="admin-access-quick-add"><div><span className="admin-access-quick-icon"><AdminIcon name="driver" size={20}/></span><span><b>Quick Add Partner</b><small>Add restaurant, food delivery, or ride-sharing accounts. Ride-sharing riders also handle parcels.</small></span></div><div className="admin-access-quick-actions"><button className="restaurant" type="button" onClick={() => openPartnerForm('RESTAURANT')}><AdminIcon name="food" size={16}/>Add Restaurant</button><button className="delivery" type="button" onClick={() => openPartnerForm('DELIVERY')}><AdminIcon name="driver" size={16}/>Add Food Rider</button><button className="rideshare" type="button" onClick={() => openPartnerForm('RIDE')}><AdminIcon name="car" size={16}/>Add Ride-share Driver</button></div></section>
 
       <div className="admin-access-content-grid">
         <section className="admin-access-table-panel">

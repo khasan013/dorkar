@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { readAuthSession } from '../../auth/session'
-import { reverseGeocode } from '../../services/locationApi'
+import { locationFallback, locationLabel, reverseGeocode } from '../../services/locationApi'
 import RideRouteMap from './RideRouteMap'
 import './RideBookingPage.css'
 import '../parcel/ServiceBookingFlow.css'
 
 const api = (import.meta.env.VITE_API_BASE_URL || 'https://dorker-backend.onrender.com').trim().replace(/\/$/, '')
-const address = point => point?.formattedAddress || point?.address || point?.manualAddress || ''
+const address = point => locationLabel(point)
 const isDhakaPoint = point => Number(point?.latitude) >= 23.6 && Number(point?.latitude) <= 23.95 && Number(point?.longitude) >= 90.3 && Number(point?.longitude) <= 90.55
 const savedPickup = () => {
   try {
@@ -34,9 +34,9 @@ export default function RideBookingPage() {
       if (!active || pickupChosen.current || !isDhakaPoint(point)) return
       try {
         const place = await reverseGeocode(point.latitude, point.longitude, 'bn,en')
-        if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: place?.formattedAddress || `Dhaka · ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`, addressComponents: place?.address || {} })
+        if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: place?.formattedAddress || locationFallback(point.latitude, point.longitude), addressComponents: place?.address || {} })
       } catch {
-        if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: `Dhaka · ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}` })
+        if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: locationFallback(point.latitude, point.longitude) })
       }
     }, () => {}, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 })
     return () => { active = false }

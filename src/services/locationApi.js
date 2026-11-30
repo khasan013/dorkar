@@ -2,8 +2,26 @@ import { readAuthSession } from '../auth/session'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://dorker-backend.onrender.com').trim().replace(/\/$/, '')
 
+// Coordinates stay in the request payload/map state. Never expose raw lat/lng as an address.
+export function locationFallback(latitude, longitude) {
+  const lat = Number(latitude)
+  const lon = Number(longitude)
+  return Number.isFinite(lat) && Number.isFinite(lon) && lat >= 23.6 && lat <= 23.95 && lon >= 90.3 && lon <= 90.55
+    ? 'Pinned location in Dhaka'
+    : 'Selected location'
+}
+
+export function locationLabel(point) {
+  const candidates = [point?.formattedAddress, point?.address, point?.manualAddress]
+  const readable = candidates.find(value => {
+    if (typeof value !== 'string' || !value.trim()) return false
+    return !/^(?:dhaka\s*[·,|-]\s*)?-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/i.test(value.trim())
+  })
+  return readable || (point ? locationFallback(point.latitude, point.longitude) : '')
+}
+
 async function request(path, { token, method = 'GET', body, signal } = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const options = {
     method,
     headers: {
       Accept: 'application/json',
@@ -12,7 +30,13 @@ async function request(path, { token, method = 'GET', body, signal } = {}) {
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal,
-  })
+  }
+  let response
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    response = await fetch(`${API_BASE}${path}`, options)
+    if (response.status !== 503 || attempt === 2 || signal?.aborted) break
+    await new Promise(resolve => window.setTimeout(resolve, 800 * (attempt + 1)))
+  }
   const result = await response.json().catch(() => null)
   if (!response.ok || result?.success === false) throw new Error(result?.message || `Location request failed (${response.status})`)
   return result?.data
