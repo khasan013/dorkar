@@ -82,13 +82,54 @@ export default function AdminRecordsPage({ title, description, source, serviceTy
     }
   }
 
+  const refreshPartnerActivity = async (signal) => {
+    try {
+      const activity = await getAdminPartnerActivity(session?.accessToken, signal)
+      const rows = (Array.isArray(activity) ? activity : [])
+        .filter(record => !partnerTypes || partnerTypes.some(type => String(record.partnerType || '').toLowerCase().includes(type)))
+      setRecords(current => {
+        const previous = new Map(current.map(record => [String(record.id), record]))
+        const next = rows.map(record => {
+          const old = previous.get(String(record.id)) || {}
+          return {
+            ...old,
+            ...record,
+            status: record.applicationStatus || old.status || 'PENDING',
+            availabilityStatus: record.status || 'UNKNOWN',
+            active: Boolean(record.active),
+          }
+        }).sort((a, b) => Number(b.active) - Number(a.active)
+          || new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+        const unchanged = current.length === next.length && current.every((record, index) => {
+          const updated = next[index]
+          return String(record.id) === String(updated.id)
+            && record.status === updated.status
+            && record.availabilityStatus === updated.availabilityStatus
+            && Boolean(record.active) === Boolean(updated.active)
+            && record.name === updated.name
+            && record.businessName === updated.businessName
+            && record.phone === updated.phone
+            && record.location === updated.location
+        })
+        return unchanged ? current : next
+      })
+    } catch {
+      // Keep the last known activity visible while the next polling interval retries.
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController()
-    loadRecords(controller.signal)
-    const timer = showPartnerAvailability
-      ? window.setInterval(() => loadRecords(controller.signal, { silent: true }), 20000)
-      : null
+    let timer = null
+    let disposed = false
+    loadRecords(controller.signal).finally(() => {
+      if (showPartnerAvailability && !disposed) {
+        refreshPartnerActivity(controller.signal)
+        timer = window.setInterval(() => refreshPartnerActivity(controller.signal), 2000)
+      }
+    })
     return () => {
+      disposed = true
       controller.abort()
       if (timer !== null) window.clearInterval(timer)
     }
