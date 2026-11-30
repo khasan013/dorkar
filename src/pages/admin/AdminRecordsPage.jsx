@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { readAuthSession } from '../../auth/session'
 import {
-  getAdminPartners, getAdminRequests, getAdminTickets,
+  getAdminPartners, getAdminPartnerActivity, getAdminRequests, getAdminTickets,
   updateAdminPartnerStatus, updateAdminRequestStatus, updateAdminTicketStatus,
 } from '../../services/adminApi'
 import AdminLayout, { AdminIcon } from './AdminLayout'
@@ -39,53 +39,75 @@ function detailText(record, source) {
   return source === 'partners' ? `${record.name || ''}\n${record.partnerType || ''}\n${record.phone || ''}\n${record.email || ''}\n${record.location || ''}` : record.message || ''
 }
 
-export default function AdminRecordsPage({ title, description, source, serviceType, partnerTypes, singular, allowStatusUpdates = true }) {
+export default function AdminRecordsPage({ title, description, source, serviceType, partnerTypes, singular, allowStatusUpdates = true, showPartnerAvailability = false }) {
   const session = readAuthSession()
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [availabilityFilter, setAvailabilityFilter] = useState('ALL')
   const [page, setPage] = useState(1)
   const [selectedRecord, setSelectedRecord] = useState(null)
   const [pendingChange, setPendingChange] = useState(null)
   const [saving, setSaving] = useState(false)
   const config = modes[source]
 
-  const loadRecords = async (signal) => {
-    setLoading(true)
-    setError('')
+  const loadRecords = async (signal, { silent = false } = {}) => {
+    if (!silent) setLoading(true)
+    if (!silent) setError('')
     try {
-      const result = await config.load(session?.accessToken, signal)
-      const values = Array.isArray(result) ? result : []
+      const result = showPartnerAvailability
+        ? await Promise.all([
+          config.load(session?.accessToken, signal),
+          getAdminPartnerActivity(session?.accessToken, signal),
+        ])
+        : [await config.load(session?.accessToken, signal), []]
+      const values = Array.isArray(result[0]) ? result[0] : []
+      const activityById = new Map((Array.isArray(result[1]) ? result[1] : []).map(item => [String(item.id), item]))
       const filtered = serviceType ? values.filter(record => String(record.serviceType || '').toUpperCase() === serviceType) : values
-      setRecords(partnerTypes ? filtered.filter(record => partnerTypes.some(type => String(record.partnerType || '').toLowerCase().includes(type))) : filtered)
+      const moduleRecords = partnerTypes ? filtered.filter(record => partnerTypes.some(type => String(record.partnerType || '').toLowerCase().includes(type))) : filtered
+      const enriched = showPartnerAvailability ? moduleRecords.map(record => {
+        const activity = activityById.get(String(record.id))
+        return { ...record, active: Boolean(activity?.active), availabilityStatus: activity?.status || 'UNKNOWN' }
+      }).sort((a, b) => Number(b.active) - Number(a.active)
+        || new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) : moduleRecords
+      setRecords(enriched)
     } catch (requestError) {
       if (requestError.name !== 'AbortError') setError(requestError.status === 401 || requestError.status === 403
         ? 'Your administrator session has expired or does not have permission for this area.'
         : requestError.message || `Could not load ${singular}.`)
     } finally {
-      if (!signal?.aborted) setLoading(false)
+      if (!signal?.aborted && !silent) setLoading(false)
     }
   }
 
   useEffect(() => {
     const controller = new AbortController()
     loadRecords(controller.signal)
+    const timer = showPartnerAvailability
+      ? window.setInterval(() => loadRecords(controller.signal, { silent: true }), 20000)
+      : null
+    return () => {
+      controller.abort()
+      if (timer !== null) window.clearInterval(timer)
+    }
     // A page mount represents one module; mutations trigger an explicit refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [showPartnerAvailability])
 
   const filteredRecords = useMemo(() => records.filter(record => {
     const matchesStatus = statusFilter === 'ALL' || String(record.status || '').toUpperCase() === statusFilter
+    const matchesAvailability = !showPartnerAvailability || availabilityFilter === 'ALL'
+      || String(record.availabilityStatus || '').toUpperCase() === availabilityFilter
     const search = query.trim().toLowerCase()
     const fields = source === 'partners'
       ? [record.name, record.businessName, record.partnerType, record.phone, record.email, record.location]
       : source === 'tickets'
         ? [record.id, record.name, record.contact, record.topic, record.message, record.status]
         : [record.id, record.userId, record.serviceType, record.status, record.details]
-    return matchesStatus && (!search || fields.some(value => String(value || '').toLowerCase().includes(search)))
-  }), [records, query, statusFilter, source])
+    return matchesStatus && matchesAvailability && (!search || fields.some(value => String(value || '').toLowerCase().includes(search)))
+  }), [records, query, statusFilter, source, showPartnerAvailability, availabilityFilter])
 
   const openCount = records.filter(record => ['PENDING', 'OPEN', 'REQUESTED', 'CONFIRMED'].includes(String(record.status || '').toUpperCase())).length
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE))
@@ -119,17 +141,17 @@ export default function AdminRecordsPage({ title, description, source, serviceTy
       <section className="admin-records-summary" aria-label={`${title} summary`}>
         <article><span className="admin-records-summary-icon blue"><AdminIcon name={source === 'partners' ? 'driver' : source === 'tickets' ? 'help' : 'clipboard'}/></span><div><small>Total {title}</small><b>{loading ? '—' : records.length.toLocaleString('en-BD')}</b><span>Records returned by the service</span></div></article>
         <article><span className="admin-records-summary-icon orange"><AdminIcon name="bell"/></span><div><small>Needs attention</small><b>{loading ? '—' : openCount.toLocaleString('en-BD')}</b><span>Pending or open status</span></div></article>
-        <article><span className="admin-records-summary-icon green"><AdminIcon name="shield"/></span><div><small>Completed / resolved</small><b>{loading ? '—' : (statusCounts.COMPLETED || statusCounts.RESOLVED || statusCounts.APPROVED || 0).toLocaleString('en-BD')}</b><span>Based on current status</span></div></article>
+        <article><span className="admin-records-summary-icon green"><AdminIcon name="shield"/></span><div><small>{showPartnerAvailability ? 'Riders online now' : 'Completed / resolved'}</small><b>{loading ? '—' : (showPartnerAvailability ? records.filter(record => record.active).length : (statusCounts.COMPLETED || statusCounts.RESOLVED || statusCounts.APPROVED || 0)).toLocaleString('en-BD')}</b><span>{showPartnerAvailability ? 'Ready to receive requests' : 'Based on current status'}</span></div></article>
       </section>
 
       <section className="admin-records-panel">
         <div className="admin-records-panel-head"><div><h2>{singular} activity</h2><p>Review live records and apply supported status updates.</p></div><span className="admin-records-live">Connected to backend</span></div>
-        <div className="admin-records-toolbar"><label className="admin-records-search"><AdminIcon name="search" size={17}/><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder={`Search ${singular.toLowerCase()}…`} aria-label={`Search ${singular}`}/></label><label className="admin-records-status"><span className="sr-only">Filter status</span><select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1) }}><option value="ALL">All statuses</option>{config.statuses.map(status => <option value={status} key={status}>{statusText(status)}</option>)}</select><AdminIcon name="chevron" size={15}/></label><button className="admin-records-reset" type="button" onClick={() => { setQuery(''); setStatusFilter('ALL'); setPage(1) }}><AdminIcon name="close" size={15}/>Reset</button></div>
+        <div className={`admin-records-toolbar${showPartnerAvailability ? ' has-availability' : ''}`}><label className="admin-records-search"><AdminIcon name="search" size={17}/><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder={`Search ${singular.toLowerCase()}…`} aria-label={`Search ${singular}`}/></label><label className="admin-records-status"><span className="sr-only">Filter application status</span><select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1) }}><option value="ALL">All application statuses</option>{config.statuses.map(status => <option value={status} key={status}>{statusText(status)}</option>)}</select><AdminIcon name="chevron" size={15}/></label>{showPartnerAvailability && <label className="admin-records-status"><span className="sr-only">Filter rider availability</span><select value={availabilityFilter} onChange={event => { setAvailabilityFilter(event.target.value); setPage(1) }}><option value="ALL">All availability</option><option value="ACTIVE">Online</option><option value="OFFLINE">Offline</option><option value="PENDING">Not approved</option><option value="DISABLED">Disabled</option></select><AdminIcon name="chevron" size={15}/></label>}<button className="admin-records-reset" type="button" onClick={() => { setQuery(''); setStatusFilter('ALL'); setAvailabilityFilter('ALL'); setPage(1) }}><AdminIcon name="close" size={15}/>Reset</button></div>
 
-        <div className="admin-records-table-scroll"><table className="admin-records-table"><thead><tr>{source === 'partners' ? <><th>Applicant / Business</th><th>Partner type</th><th>Phone</th><th>Location</th><th>Applied</th><th>Status</th><th>Actions</th></> : source === 'tickets' ? <><th>Ticket</th><th>Customer</th><th>Contact</th><th>Received</th><th>Status</th><th>Actions</th></> : <><th>Reference</th><th>Service</th><th>Customer ID</th><th>Amount</th><th>Requested</th><th>Status</th><th>Actions</th></>}</tr></thead><tbody>
+        <div className="admin-records-table-scroll"><table className="admin-records-table"><thead><tr>{source === 'partners' ? <><th>Applicant / Business</th><th>Partner type</th><th>Phone</th><th>Location</th><th>Applied</th>{showPartnerAvailability && <th>Availability</th>}<th>{showPartnerAvailability ? 'Application status' : 'Status'}</th><th>Actions</th></> : source === 'tickets' ? <><th>Ticket</th><th>Customer</th><th>Contact</th><th>Received</th><th>Status</th><th>Actions</th></> : <><th>Reference</th><th>Service</th><th>Customer ID</th><th>Amount</th><th>Requested</th><th>Status</th><th>Actions</th></>}</tr></thead><tbody>
           {loading && Array.from({ length: 5 }, (_, index) => <tr className="admin-records-skeleton" key={index}><td colSpan="7"><i/></td></tr>)}
           {!loading && visibleRecords.map(record => <tr key={record.id}>
-            {source === 'partners' ? <><td><b>{record.businessName || 'Individual applicant'}</b><small>{record.name || 'Name not provided'} · #{record.id}</small></td><td>{titleCase(record.partnerType)}</td><td>{record.phone || '—'}</td><td>{record.location || '—'}</td><td>{dateText(record.createdAt)}</td><td><span className={`admin-record-status ${String(record.status || '').toLowerCase()}`}>{statusText(record.status)}</span></td></> : source === 'tickets' ? <><td><b>#{record.id} · {record.topic || 'Support request'}</b><small>{record.message || 'No message provided'}</small></td><td>{record.name || '—'}</td><td>{record.contact || '—'}</td><td>{dateText(record.createdAt)}</td><td><span className={`admin-record-status ${String(record.status || '').toLowerCase()}`}>{statusText(record.status)}</span></td></> : <><td><b>#{record.id}</b><small>{record.details ? 'Open details for request information' : 'Request record'}</small></td><td>{titleCase(record.serviceType)}</td><td>{record.userId ? `User #${record.userId}` : '—'}</td><td>{record.amount == null ? '—' : `৳ ${Number(record.amount).toLocaleString('en-BD')}`}</td><td>{dateText(record.createdAt)}</td><td><span className={`admin-record-status ${String(record.status || '').toLowerCase()}`}>{statusText(record.status)}</span></td></>}
+            {source === 'partners' ? <><td><b>{record.businessName || 'Individual applicant'}</b><small>{record.name || 'Name not provided'} · #{record.id}</small></td><td>{titleCase(record.partnerType)}</td><td>{record.phone || '—'}</td><td>{record.location || '—'}</td><td>{dateText(record.createdAt)}</td>{showPartnerAvailability && <td><span className={`admin-record-status ${String(record.availabilityStatus || 'unknown').toLowerCase()}`}>{record.availabilityStatus === 'UNKNOWN' ? 'Unknown' : statusText(record.availabilityStatus)}</span></td>}<td><span className={`admin-record-status ${String(record.status || '').toLowerCase()}`}>{statusText(record.status)}</span></td></> : source === 'tickets' ? <><td><b>#{record.id} · {record.topic || 'Support request'}</b><small>{record.message || 'No message provided'}</small></td><td>{record.name || '—'}</td><td>{record.contact || '—'}</td><td>{dateText(record.createdAt)}</td><td><span className={`admin-record-status ${String(record.status || '').toLowerCase()}`}>{statusText(record.status)}</span></td></> : <><td><b>#{record.id}</b><small>{record.details ? 'Open details for request information' : 'Request record'}</small></td><td>{titleCase(record.serviceType)}</td><td>{record.userId ? `User #${record.userId}` : '—'}</td><td>{record.amount == null ? '—' : `৳ ${Number(record.amount).toLocaleString('en-BD')}`}</td><td>{dateText(record.createdAt)}</td><td><span className={`admin-record-status ${String(record.status || '').toLowerCase()}`}>{statusText(record.status)}</span></td></>}
             <td><div className="admin-record-actions"><button type="button" onClick={() => setSelectedRecord(record)} aria-label={`View ${singular.toLowerCase()} ${record.id}`} title="View details"><AdminIcon name="search" size={16}/></button>{allowStatusUpdates && <select aria-label={`Update status for ${singular.toLowerCase()} ${record.id}`} value={record.status || ''} onChange={event => event.target.value && event.target.value !== record.status && setPendingChange({ record, status: event.target.value })}><option value="" disabled>Status</option>{config.statuses.map(status => <option value={status} key={status}>{statusText(status)}</option>)}</select>}</div></td>
           </tr>)}
           {!loading && filteredRecords.length === 0 && <tr><td colSpan="7"><div className="admin-records-empty"><span><AdminIcon name={source === 'tickets' ? 'help' : source === 'partners' ? 'driver' : 'clipboard'} size={24}/></span><b>{records.length ? 'No records match your filters' : `No ${singular.toLowerCase()} records yet`}</b><p>{records.length ? 'Change the search or status filter to see more.' : 'New activity will appear here when it is submitted.'}</p></div></td></tr>}
@@ -138,7 +160,7 @@ export default function AdminRecordsPage({ title, description, source, serviceTy
       </section>
     </div>
 
-    {selectedRecord && <div className="admin-record-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedRecord(null) }}><section className="admin-record-modal" role="dialog" aria-modal="true" aria-labelledby="admin-record-modal-title"><button className="admin-record-modal-close" type="button" onClick={() => setSelectedRecord(null)} aria-label="Close details">×</button><span className="admin-record-modal-kicker">{singular.toUpperCase()} DETAILS</span><h2 id="admin-record-modal-title">{recordLabel(selectedRecord, source)}</h2><div className="admin-record-modal-meta"><span>Reference <b>#{selectedRecord.id}</b></span><span>Status <b>{statusText(selectedRecord.status)}</b></span><span>Created <b>{dateText(selectedRecord.createdAt)}</b></span>{selectedRecord.amount != null && <span>Amount <b>৳ {Number(selectedRecord.amount).toLocaleString('en-BD')}</b></span>}</div><pre>{detailText(selectedRecord, source) || 'No additional details supplied.'}</pre><button className="admin-record-modal-done" type="button" onClick={() => setSelectedRecord(null)}>Close</button></section></div>}
+    {selectedRecord && <div className="admin-record-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedRecord(null) }}><section className="admin-record-modal" role="dialog" aria-modal="true" aria-labelledby="admin-record-modal-title"><button className="admin-record-modal-close" type="button" onClick={() => setSelectedRecord(null)} aria-label="Close details">×</button><span className="admin-record-modal-kicker">{singular.toUpperCase()} DETAILS</span><h2 id="admin-record-modal-title">{recordLabel(selectedRecord, source)}</h2><div className="admin-record-modal-meta"><span>Reference <b>#{selectedRecord.id}</b></span><span>Status <b>{statusText(selectedRecord.status)}</b></span>{showPartnerAvailability && <span>Availability <b>{statusText(selectedRecord.availabilityStatus)}</b></span>}<span>Created <b>{dateText(selectedRecord.createdAt)}</b></span>{selectedRecord.amount != null && <span>Amount <b>৳ {Number(selectedRecord.amount).toLocaleString('en-BD')}</b></span>}</div><pre>{detailText(selectedRecord, source) || 'No additional details supplied.'}</pre><button className="admin-record-modal-done" type="button" onClick={() => setSelectedRecord(null)}>Close</button></section></div>}
     {pendingChange && <div className="admin-record-modal-backdrop" role="presentation"><section className="admin-record-confirm" role="alertdialog" aria-modal="true" aria-labelledby="admin-record-confirm-title"><span className="admin-record-confirm-icon"><AdminIcon name="shield" size={22}/></span><h2 id="admin-record-confirm-title">Change this status?</h2><p>Update {singular.toLowerCase()} #{pendingChange.record.id} from <b>{statusText(pendingChange.record.status)}</b> to <b>{statusText(pendingChange.status)}</b>. This change will be saved to the backend.</p><div><button type="button" className="admin-record-cancel" disabled={saving} onClick={() => setPendingChange(null)}>Cancel</button><button type="button" className="admin-record-confirm-button" disabled={saving} onClick={confirmStatusChange}>{saving ? 'Saving…' : 'Confirm update'}</button></div></section></div>}
   </AdminLayout>
 }
