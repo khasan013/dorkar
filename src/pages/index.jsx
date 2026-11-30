@@ -182,7 +182,7 @@ export default function Pages() {
   const mustChangePassword = Boolean(session?.user?.mustChangePassword)
   const restaurantOnUserDashboard = path === '/dashboard' && String(resolvedUser?.partnerType || '').toUpperCase() === 'RESTAURANT'
   const riderPartnerType = String(resolvedUser?.partnerType || '').toUpperCase()
-  const isRiderPartner = ['DELIVERY', 'RIDE', 'RIDE_SHARE', 'RIDE-SHARE'].includes(riderPartnerType)
+  const isRiderPartner = ['DELIVERY', 'DELIVERY_RIDER', 'FOOD_DELIVERY_RIDER', 'FOOD_RIDER', 'RIDE', 'RIDE_SHARE', 'RIDE_SHARE_DRIVER', 'RIDE_SHARE_RIDER', 'RIDE-SHARE', 'PARCEL_RIDER'].includes(riderPartnerType)
   const riderOnUserDashboard = path === '/dashboard' && isRiderPartner
   const riderRouteDenied = path.startsWith('/rider/') && partnerTypeResolved && !isRiderPartner
   const restaurantRouteDenied = path.startsWith('/restaurant/') && partnerTypeResolved && String(resolvedUser?.partnerType || '').toUpperCase() !== 'RESTAURANT'

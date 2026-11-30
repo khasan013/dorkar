@@ -43,7 +43,7 @@ export default function ProfilePage({ editable = false }) {
   const token = session?.accessToken
   const isAdmin = isAdminRole(session?.user?.role)
   const partnerType = String(session?.user?.partnerType || '').toUpperCase()
-  const isRiderPartner = ['DELIVERY', 'RIDE', 'RIDE_SHARE', 'RIDE-SHARE'].includes(partnerType)
+  const isRiderPartner = ['DELIVERY', 'DELIVERY_RIDER', 'FOOD_DELIVERY_RIDER', 'FOOD_RIDER', 'RIDE', 'RIDE_SHARE', 'RIDE_SHARE_DRIVER', 'RIDE_SHARE_RIDER', 'RIDE-SHARE', 'PARCEL_RIDER'].includes(partnerType)
   const visibleNavItems = isAdmin
     ? navItems.filter(([icon]) => icon === 'profile')
     : navItems.filter(([icon]) => !(isRiderPartner && icon === 'locations'))

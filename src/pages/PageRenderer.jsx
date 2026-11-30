@@ -78,7 +78,7 @@ function Header(){
   const adminUser=['ADMIN','SUPER_ADMIN'].includes(String(session?.user?.role||'').toUpperCase())
   const partnerType=String(session?.user?.partnerType||'').toUpperCase()
   const restaurantPartner=partnerType==='RESTAURANT'
-  const riderPartner=['DELIVERY','RIDE','RIDE_SHARE','RIDE-SHARE'].includes(partnerType)
+  const riderPartner=['DELIVERY','DELIVERY_RIDER','FOOD_DELIVERY_RIDER','FOOD_RIDER','RIDE','RIDE_SHARE','RIDE_SHARE_DRIVER','RIDE_SHARE_RIDER','RIDE-SHARE','PARCEL_RIDER'].includes(partnerType)
   const dashboardPath=adminUser?'/admin':restaurantPartner?'/restaurant/dashboard':riderPartner?'/rider/dashboard':'/dashboard'
   const dashboardLabel=adminUser?'Admin dashboard':restaurantPartner?'Restaurant dashboard':riderPartner?'Rider dashboard':Object.prototype.hasOwnProperty.call(session?.user||{},'partnerType')?'User dashboard':'Dashboard'
   const profileName=session?.user?.name||'Your account'
