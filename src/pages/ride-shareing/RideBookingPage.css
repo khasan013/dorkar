@@ -8,4 +8,5 @@
 .ride-vehicle-options button b{font-size:13px}
 .ride-vehicle-options button small{color:#70778b;font-size:10px}
 .ride-vehicle-options button strong{flex:0 0 auto;color:#d91b38;font-size:14px;white-space:nowrap}
+.ride-directions{margin-top:12px;padding:16px 18px}.ride-directions>b{display:block;color:#171a2b;font-size:13px}.ride-directions ol{display:grid;gap:7px;margin:12px 0 0;padding-left:21px;color:#50586c;font-size:12px;line-height:1.5}.ride-directions li::marker{color:#ef233c;font-weight:800}.ride-directions .service-booking-error{margin:8px 0 0}
 @media(max-width:500px){.ride-vehicle-options>div{grid-template-columns:1fr}.ride-vehicle-options button{min-height:58px}}
