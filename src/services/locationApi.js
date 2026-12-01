@@ -31,12 +31,7 @@ async function request(path, { token, method = 'GET', body, signal } = {}) {
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal,
   }
-  let response
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    response = await fetch(`${API_BASE}${path}`, options)
-    if (response.status !== 503 || attempt === 2 || signal?.aborted) break
-    await new Promise(resolve => window.setTimeout(resolve, 800 * (attempt + 1)))
-  }
+  const response = await fetch(`${API_BASE}${path}`, options)
   const result = await response.json().catch(() => null)
   if (!response.ok || result?.success === false) throw new Error(result?.message || `Location request failed (${response.status})`)
   return result?.data

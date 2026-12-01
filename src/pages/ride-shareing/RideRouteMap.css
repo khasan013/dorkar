@@ -32,6 +32,7 @@
 .ride-route-marker-wrap.destination span{background:#ef233c}
 .ride-route-point:focus-visible,.ride-route-search button:focus-visible,.ride-route-results button:focus-visible{outline:3px solid #172033;outline-offset:2px}
 .ride-route-map-hint{margin:0;color:#70778b;font-size:11px;line-height:1.45}
+.ride-location-search-error{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;background:#fff4f6;color:#a52238}.ride-location-search-error p{margin:0;font-size:11px;line-height:1.45}.ride-location-search-error button{flex:0 0 auto;padding:5px 8px;border:1px solid #f4c4cd;border-radius:7px;background:#fff;color:#c51f3a;font-size:10px;font-weight:700;cursor:pointer}
 .ride-route-map-card .service-booking-error{margin:0}
 .ride-route-map-card+.service-booking-card{position:sticky;top:20px}
 @media(max-width:850px){.ride-route-map-card+.service-booking-card{position:static}}

@@ -39,6 +39,7 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [searching, setSearching] = useState(false)
+  const [retrySearch, setRetrySearch] = useState(0)
   const selected = active === 'pickup' ? pickup : destination
   const onChange = active === 'pickup' ? onPickupChange : onDestinationChange
   const center = selected && isDhakaPoint(selected.latitude, selected.longitude) ? [Number(selected.latitude), Number(selected.longitude)] : DHAKA_CENTER
@@ -81,11 +82,11 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
         setResults(ranked)
         if (!ranked.length) setError('No Dhaka places matched. Try a nearby area, street, or landmark.')
       } catch (reason) {
-        if (reason.name !== 'AbortError') setError(reason.message || 'Location search is unavailable right now.')
+        if (reason.name !== 'AbortError') setError('Dhaka place search is temporarily unavailable. You can still choose a point on the map.')
       } finally { if (!controller.signal.aborted) setSearching(false) }
-    }, 450)
+    }, 1250)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [query])
+  }, [query, retrySearch])
 
   const search = event => { event.preventDefault(); if (results.length) place(active, results[0].latitude, results[0].longitude, results[0]) }
   const chooseResult = item => { setQuery(''); setResults([]); place(active, item.latitude, item.longitude, item) }
@@ -134,6 +135,6 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
       <div className="ride-route-map-legend"><span><i className="pickup">P</i> Pickup</span><span><i className="destination">D</i> Destination</span>{routeGeometry.length>1&&<span className="route-key"><i aria-hidden="true"/>Driving route</span>}</div>
     </div>
     <p className="ride-route-map-hint">Select a point above, then search or tap and drag its pin on the map.</p>
-    {error && <p className="service-booking-error" role="alert">{error}</p>}
+    {error && <div className="ride-location-search-error" role="alert"><p>{error}</p>{query.trim().length >= 3 && <button type="button" onClick={() => setRetrySearch(value => value + 1)}>Retry search</button>}</div>}
   </section>
 }
