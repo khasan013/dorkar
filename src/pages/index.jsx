@@ -9,6 +9,8 @@ import UserDashboardPage from './User/UserDashboardPage'
 import ProfilePage from './User/ProfilePage'
 import SettingsPage from './User/SettingsPage'
 import RideBookingPage from './ride-shareing/RideBookingPage'
+import RideConfirmPage from './ride-shareing/RideConfirmPage'
+import RideFindingPage from './ride-shareing/RideFindingPage'
 import RideTrackingPage from './ride-shareing/RideTrackingPage'
 import FoodRestaurantsPage from './Restaurant/FoodRestaurantsPage'
 import FoodDetailsPage from './Food/FoodDetailsPage'
@@ -81,6 +83,8 @@ const protectedPaths = new Set([
   '/payment',
   '/notifications',
   '/ride/history',
+  '/ride/confirm',
+  '/ride/finding',
   '/orders/history',
   '/activity',
   '/admin',
@@ -142,6 +146,8 @@ const routes = {
   '/rider/earnings': RiderDashboardPage,
   '/rider/performance': RiderDashboardPage,
   '/ride/booking': RideBookingPage,
+  '/ride/confirm': RideConfirmPage,
+  '/ride/finding': RideFindingPage,
   '/ride/tracking': RideTrackingPage,
   '/food/restaurants': FoodRestaurantsPage,
   '/food/details': FoodDetailsPage,

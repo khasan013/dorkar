@@ -32,8 +32,8 @@ function RouteViewport({ pickup, destination, routeGeometry }) {
   return null
 }
 
-export default function RideRouteMap({ pickup, destination, routeGeometry = EMPTY_ROUTE, onPickupChange, onDestinationChange }) {
-  const [active, setActive] = useState('pickup')
+export default function RideRouteMap({ pickup, destination, routeGeometry = EMPTY_ROUTE, onPickupChange, onDestinationChange, initialActive = 'pickup' }) {
+  const [active, setActive] = useState(initialActive)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [busy, setBusy] = useState(false)
