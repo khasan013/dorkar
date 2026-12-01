@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { readAuthSession } from '../../auth/session'
-import { locationFallback, locationLabel, reverseGeocode } from '../../services/locationApi'
+import { locationFallback, locationLabel } from '../../services/locationApi'
 import { getRoadRoute } from '../../services/roadRoutingApi'
 import RideRouteMap from './RideRouteMap'
 import { readRideDraft, saveRideDraft } from './rideBookingDraft'
@@ -35,10 +35,7 @@ export default function RideBookingPage() {
     navigator.geolocation.getCurrentPosition(async result => {
       const point = { latitude: result.coords.latitude, longitude: result.coords.longitude }
       if (!active || pickupChosen.current || !isDhakaPoint(point)) return
-      try {
-        const place = await reverseGeocode(point.latitude, point.longitude, 'bn,en')
-        if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: place?.formattedAddress || locationFallback(point.latitude, point.longitude), addressComponents: place?.address || {} })
-      } catch { if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: locationFallback(point.latitude, point.longitude) }) }
+      if (active && !pickupChosen.current) setPickup({ ...point, formattedAddress: locationFallback(point.latitude, point.longitude) })
     }, () => {}, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 })
     return () => { active = false }
   }, [])

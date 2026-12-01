@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import L from 'leaflet'
 import { MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { locationFallback, locationLabel, reverseGeocode, searchLocations } from '../../services/locationApi'
+import { locationFallback, locationLabel, searchLocations } from '../../services/locationApi'
 import 'leaflet/dist/leaflet.css'
 import './RideRouteMap.css'
 
@@ -44,20 +44,15 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
   const onChange = active === 'pickup' ? onPickupChange : onDestinationChange
   const center = selected && isDhakaPoint(selected.latitude, selected.longitude) ? [Number(selected.latitude), Number(selected.longitude)] : DHAKA_CENTER
 
-  const place = async (type, latitude, longitude, preset = null) => {
+  const place = (type, latitude, longitude, preset = null) => {
     if (!isDhakaPoint(latitude, longitude)) { setError('Dorkar currently serves Dhaka only. Choose a point inside Dhaka.'); return }
     setActive(type)
     setBusy(true); setError(''); setResults([])
     const point = { latitude: Number(latitude), longitude: Number(longitude) }
-    try {
-      const found = preset || await reverseGeocode(point.latitude, point.longitude, 'bn,en')
-      point.formattedAddress = found?.formattedAddress || locationFallback(point.latitude, point.longitude)
-      point.address = point.formattedAddress
-      point.addressComponents = found?.address || {}
-    } catch {
-      point.formattedAddress = locationFallback(point.latitude, point.longitude)
-      point.address = point.formattedAddress
-    }
+    const found = preset
+    point.formattedAddress = found?.formattedAddress || locationFallback(point.latitude, point.longitude)
+    point.address = point.formattedAddress
+    point.addressComponents = found?.address || {}
     onChange(point)
     setBusy(false)
   }
@@ -134,7 +129,7 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
       </MapContainer>
       <div className="ride-route-map-legend"><span><i className="pickup">P</i> Pickup</span><span><i className="destination">D</i> Destination</span>{routeGeometry.length>1&&<span className="route-key"><i aria-hidden="true"/>Driving route</span>}</div>
     </div>
-    <p className="ride-route-map-hint">Select a point above, then search or tap and drag its pin on the map.</p>
+    <p className="ride-route-map-hint">Search results © OpenStreetMap contributors. Select a result or tap and drag a pin to set your exact point.</p>
     {error && <div className="ride-location-search-error" role="alert"><p>{error}</p>{query.trim().length >= 3 && <button type="button" onClick={() => setRetrySearch(value => value + 1)}>Retry search</button>}</div>}
   </section>
 }
