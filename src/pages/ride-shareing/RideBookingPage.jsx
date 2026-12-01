@@ -78,7 +78,6 @@ export default function RideBookingPage() {
     <div className="service-booking-grid">
       <div>
         <RideRouteMap pickup={pickup} destination={destination} routeGeometry={roadRoute?.positions} onPickupChange={selectPickup} onDestinationChange={setDestination} initialActive={new URLSearchParams(window.location.search).get('edit') === 'destination' ? 'destination' : 'pickup'}/>
-        {(routeLoading || routeError || roadRoute) && <section className="service-booking-card ride-directions" aria-live="polite"><b>{routeLoading ? 'Finding the road route…' : roadRoute ? `${(roadRoute.distanceMeters / 1000).toFixed(1)} km · about ${Math.ceil(roadRoute.durationSeconds / 60)} min` : 'Road directions unavailable'}</b>{routeError && <p className="service-booking-error" role="alert">{routeError}</p>}{roadRoute?.steps?.length > 0 && <ol>{roadRoute.steps.slice(0, 4).map((step, index) => <li key={`${step.instruction}-${index}`}><b>{index + 1}.</b> {step.instruction} <small>{step.distanceMeters >= 1000 ? `${(step.distanceMeters / 1000).toFixed(1)} km` : `${Math.round(step.distanceMeters)} m`}</small></li>)}</ol>}</section>}
       </div>
       <form className="service-booking-card" onSubmit={estimateAndContinue}>
         <div className="service-booking-route"><div><b>Pickup</b><span>{address(pickup) || 'Choose pickup location'}</span></div><div><b>Destination</b><span>{address(destination) || 'Choose destination'}</span></div></div>
