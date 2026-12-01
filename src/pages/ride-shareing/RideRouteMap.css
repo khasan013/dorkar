@@ -21,6 +21,14 @@
 .ride-route-results button:hover{background:#fff6f8}
 .ride-route-results b{color:#171a2b;font-size:12px}
 .ride-route-results span{color:#697186;font-size:11px}
+.ride-route-selection-toggle{display:flex;align-items:center;gap:7px;min-height:40px;padding:5px 8px;border:1px solid #eee9ed;border-radius:11px;background:#fcfbfc}
+.ride-route-selection-toggle>span{margin-right:auto;color:#737b8d;font-size:11px;font-weight:700}
+.ride-route-selection-toggle button{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border:1px solid #e7e5e9;border-radius:8px;background:#fff;color:#50576a;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.ride-route-selection-toggle button i{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#19a765;color:#fff;font-size:9px;font-style:normal;font-weight:800}
+.ride-route-selection-toggle button.destination i{background:#ef233c}
+.ride-route-selection-toggle button.active.pickup{border-color:#19a765;background:#effaf4;color:#127b4d}
+.ride-route-selection-toggle button.active.destination{border-color:#ef233c;background:#fff1f3;color:#d51d37}
+.ride-route-selection-toggle button:focus-visible{outline:3px solid #172033;outline-offset:2px}
 .ride-route-map{position:relative;height:380px;overflow:hidden;border:1px solid #e8e5e9;border-radius:14px;background:#f3f2ee}
 .ride-route-map .leaflet-container{width:100%;height:100%;z-index:0}
 .ride-route-map-legend{position:absolute;z-index:400;right:10px;top:10px;display:flex;gap:8px;padding:7px 9px;border:1px solid #ece8eb;border-radius:10px;background:#fffffff2;box-shadow:0 3px 9px #1112}

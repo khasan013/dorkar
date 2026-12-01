@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import { MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { locationFallback, locationLabel, searchLocations } from '../../services/locationApi'
+import { locationFallback, locationLabel, reverseGeocode, searchLocations } from '../../services/locationApi'
 import 'leaflet/dist/leaflet.css'
 import './RideRouteMap.css'
 
@@ -15,7 +15,7 @@ const destinationIcon = markerIcon('destination')
 const labelOf = point => locationLabel(point)
 
 function MapInteractions({ active, onPlace }) {
-  useMapEvents({ click: event => onPlace(active, event.latlng.lat, event.latlng.lng) })
+  useMapEvents({ dblclick: event => onPlace(active, event.latlng.lat, event.latlng.lng, null, true) })
   return null
 }
 
@@ -33,34 +33,55 @@ function RouteViewport({ pickup, destination, routeGeometry }) {
 }
 
 export default function RideRouteMap({ pickup, destination, routeGeometry = EMPTY_ROUTE, onPickupChange, onDestinationChange, initialActive = 'pickup' }) {
-  const [active, setActive] = useState(initialActive)
+  const [active, setActive] = useState(initialActive === 'destination' || pickup ? 'destination' : 'pickup')
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [searching, setSearching] = useState(false)
   const [retrySearch, setRetrySearch] = useState(0)
+  const reverseRequests = useRef({ pickup: 0, destination: 0 })
+  const autoSelectedDestination = useRef(Boolean(pickup) || initialActive === 'destination')
   const selected = active === 'pickup' ? pickup : destination
-  const onChange = active === 'pickup' ? onPickupChange : onDestinationChange
   const center = selected && isDhakaPoint(selected.latitude, selected.longitude) ? [Number(selected.latitude), Number(selected.longitude)] : DHAKA_CENTER
 
-  const place = (type, latitude, longitude, preset = null) => {
+  const place = (type, latitude, longitude, preset = null, shouldReverseGeocode = false) => {
     if (!isDhakaPoint(latitude, longitude)) { setError('Dorkar currently serves Dhaka only. Choose a point inside Dhaka.'); return }
-    setActive(type)
     setBusy(true); setError(''); setResults([])
     const point = { latitude: Number(latitude), longitude: Number(longitude) }
+    const onChange = type === 'pickup' ? onPickupChange : onDestinationChange
+    const requestId = ++reverseRequests.current[type]
     const found = preset
     point.formattedAddress = found?.formattedAddress || locationFallback(point.latitude, point.longitude)
     point.address = point.formattedAddress
     point.addressComponents = found?.address || {}
-    onChange(point)
+    onChange?.(point)
+    if (type === 'pickup') {
+      setActive('destination')
+      autoSelectedDestination.current = true
+    }
     setBusy(false)
+    if (shouldReverseGeocode) {
+      reverseGeocode(point.latitude, point.longitude, 'bn,en')
+        .then(address => {
+          if (requestId !== reverseRequests.current[type]) return
+          const updateSelected = type === 'pickup' ? onPickupChange : onDestinationChange
+          updateSelected?.({ ...point, ...address, latitude: point.latitude, longitude: point.longitude })
+        })
+        .catch(() => {})
+    }
   }
 
   useEffect(() => {
+    if (pickup && !autoSelectedDestination.current) {
+      setActive('destination')
+      autoSelectedDestination.current = true
+    }
+  }, [pickup])
+
+  useEffect(() => {
     const term = query.trim()
-    if (term.length < 3) { setResults([]); setSearching(false); setError(''); return undefined }
-    setResults([])
+    if (term.length < 3) return undefined
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       setSearching(true); setError('')
@@ -112,24 +133,29 @@ export default function RideRouteMap({ pickup, destination, routeGeometry = EMPT
     <div className="ride-route-search-wrap">
       <form className="ride-route-search" onSubmit={search}>
         <label className="sr-only" htmlFor="ride-route-search-input">Search for a Dhaka location</label>
-        <input id="ride-route-search-input" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && results.length) { event.preventDefault(); search(event) } if (event.key === 'Escape') setResults([]) }} placeholder={`Search ${active === 'pickup' ? 'pickup' : 'destination'} in Dhaka`} autoComplete="off" aria-autocomplete="list" aria-controls="ride-route-results" />
+        <input id="ride-route-search-input" value={query} onChange={event => { const value = event.target.value; setQuery(value); setResults([]); setError(''); if (value.trim().length < 3) setSearching(false) }} onKeyDown={event => { if (event.key === 'Enter' && results.length) { event.preventDefault(); search(event) } if (event.key === 'Escape') setResults([]) }} placeholder={`Search ${active === 'pickup' ? 'pickup' : 'destination'} in Dhaka`} autoComplete="off" aria-autocomplete="list" aria-controls="ride-route-results" />
         <span className="ride-route-search-status" aria-live="polite">{searching ? 'Searching…' : query.trim().length < 3 ? 'Type 3+ characters' : results.length ? `${results.length} places` : ''}</span>
         {active === 'pickup' && <button className="ride-route-current" type="button" onClick={useCurrentLocation} disabled={busy}>◎ Current location</button>}
       </form>
       {results.length > 0 && <div id="ride-route-results" className="ride-route-results" role="listbox" aria-label="Dhaka location search results">{results.map((item, index) => <button type="button" role="option" aria-selected="false" key={`${item.latitude}-${item.longitude}-${index}`} onClick={() => chooseResult(item)}><b>{index === 0 ? 'Best match · ' : ''}{item.placeName || item.formattedAddress}</b><span>{item.formattedAddress}</span></button>)}</div>}
     </div>
+    <div className="ride-route-selection-toggle" role="group" aria-label="Choose which location to set on the map">
+      <span>Set on map</span>
+      <button type="button" className={active === 'pickup' ? 'active pickup' : 'pickup'} aria-pressed={active === 'pickup'} onClick={() => setActive('pickup')}><i aria-hidden="true">P</i>Pickup</button>
+      <button type="button" className={active === 'destination' ? 'active destination' : 'destination'} aria-pressed={active === 'destination'} onClick={() => setActive('destination')}><i aria-hidden="true">D</i>Destination</button>
+    </div>
     <div className="ride-route-map">
-      <MapContainer center={center} zoom={12} minZoom={10} maxBounds={DHAKA_BOUNDS} maxBoundsViscosity={1} scrollWheelZoom>
+      <MapContainer center={center} zoom={12} minZoom={10} maxBounds={DHAKA_BOUNDS} maxBoundsViscosity={1} scrollWheelZoom doubleClickZoom={false}>
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
         <MapInteractions active={active} onPlace={place}/>
         <RouteViewport pickup={pickup} destination={destination} routeGeometry={routeGeometry}/>
-        {pickupPosition && <Marker position={pickupPosition} icon={pickupIcon} draggable eventHandlers={{ dragend: event => { const point = event.target.getLatLng(); place('pickup', point.lat, point.lng) } }}/>}
-        {destinationPosition && <Marker position={destinationPosition} icon={destinationIcon} draggable eventHandlers={{ dragend: event => { const point = event.target.getLatLng(); place('destination', point.lat, point.lng) } }}/>}
+        {pickupPosition && <Marker position={pickupPosition} icon={pickupIcon} draggable={false} bubblingMouseEvents={false}/>}
+        {destinationPosition && <Marker position={destinationPosition} icon={destinationIcon} draggable={false} bubblingMouseEvents={false}/>}
         {routeGeometry.length > 1 && <><Polyline positions={routeGeometry} pathOptions={{ color: '#fff', weight: 9, opacity: .9 }}/><Polyline positions={routeGeometry} pathOptions={{ color: '#ef233c', weight: 5, opacity: .95 }}/></>}
       </MapContainer>
       <div className="ride-route-map-legend"><span><i className="pickup">P</i> Pickup</span><span><i className="destination">D</i> Destination</span>{routeGeometry.length>1&&<span className="route-key"><i aria-hidden="true"/>Driving route</span>}</div>
     </div>
-    <p className="ride-route-map-hint">Search results © OpenStreetMap contributors. Select a result or tap and drag a pin to set your exact point.</p>
+    <p className="ride-route-map-hint">Search for an address, or double-click the map to set the selected location. Single clicks and dragging pan the map.</p>
     {error && <div className="ride-location-search-error" role="alert"><p>{error}</p>{query.trim().length >= 3 && <button type="button" onClick={() => setRetrySearch(value => value + 1)}>Retry search</button>}</div>}
   </section>
 }
