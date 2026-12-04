@@ -165,7 +165,8 @@ export async function getAdminRestaurantHours(id, accessToken) {
 }
 
 export async function updateAdminRestaurantHours(id, hours, accessToken) {
-  return adminMutation(`/food/restaurants/${encodeURIComponent(id)}/hours`, accessToken, 'PUT', { days: hours })
+  const days = hours.map(({ dayOfWeek, openTime, closeTime, closed }) => ({ dayOfWeek, openTime, closeTime, closed: Boolean(closed) }))
+  return adminMutation(`/food/restaurants/${encodeURIComponent(id)}/hours`, accessToken, 'PUT', { days })
 }
 
 export async function uploadAdminRestaurantLogo(file, accessToken) {
@@ -179,6 +180,23 @@ export async function uploadAdminRestaurantLogo(file, accessToken) {
   const result = await response.json().catch(() => null)
   if (!response.ok || result?.success === false) {
     const error = new Error(result?.message || `Restaurant logo upload failed (HTTP ${response.status})`)
+    error.status = response.status
+    throw error
+  }
+  return result?.data
+}
+
+export async function uploadAdminRiderPhoto(file, accessToken) {
+  const body = new FormData()
+  body.append('file', file)
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/partners/rider-photo`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
+    body,
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || result?.success === false) {
+    const error = new Error(result?.message || `Rider photo upload failed (HTTP ${response.status})`)
     error.status = response.status
     throw error
   }
