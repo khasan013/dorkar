@@ -40,3 +40,20 @@ export function clearFoodCart(token) {
 export function checkoutFoodCart(checkout, token) {
   return foodRequest('/api/v1/food/cart/checkout', token, { method: 'POST', body: checkout })
 }
+
+export function quoteFoodCart(checkout, token, signal) {
+  return foodRequest('/api/v1/food/cart/quote', token, { method: 'POST', body: checkout, signal })
+}
+
+export function getFoodCheckoutCoupons(token, signal) {
+  return foodRequest('/api/v1/food/coupons', token, { signal })
+}
+
+export async function getFoodCheckoutPaymentMethods(signal) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/payment/methods`, {
+    headers: { Accept: 'application/json' }, signal,
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || result?.success === false) throw new Error(result?.message || 'Payment methods are unavailable.')
+  return result?.data ?? []
+}
