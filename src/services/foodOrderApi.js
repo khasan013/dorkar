@@ -49,11 +49,15 @@ export function getFoodCheckoutCoupons(token, signal) {
   return foodRequest('/api/v1/food/coupons', token, { signal })
 }
 
-export async function getFoodCheckoutPaymentMethods(signal) {
+export async function getFoodCheckoutPaymentMethods(token, signal) {
   const response = await fetch(`${API_BASE_URL}/api/v1/payment/methods`, {
-    headers: { Accept: 'application/json' }, signal,
+    headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal,
   })
   const result = await response.json().catch(() => null)
-  if (!response.ok || result?.success === false) throw new Error(result?.message || 'Payment methods are unavailable.')
+  if (!response.ok || result?.success === false) {
+    const error = new Error(result?.message || result?.detail || `Payment methods are unavailable (HTTP ${response.status}).`)
+    error.status = response.status
+    throw error
+  }
   return result?.data ?? []
 }

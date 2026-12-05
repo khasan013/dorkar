@@ -226,10 +226,14 @@ export function FoodCheckoutOrderPage() {
   const [couponCode, setCouponCode] = useState('')
   const [coupons, setCoupons] = useState([])
   const [paymentMethods, setPaymentMethods] = useState([])
+  const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(true)
+  const [paymentMethodsError, setPaymentMethodsError] = useState('')
+  const [paymentMethodsAttempt, setPaymentMethodsAttempt] = useState(0)
   const [quote, setQuote] = useState(null)
   const [quotedKey, setQuotedKey] = useState('')
   const [quoteLoading, setQuoteLoading] = useState(false)
   const [quoteError, setQuoteError] = useState('')
+  const [quoteAttempt, setQuoteAttempt] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState(null)
   const [formError, setFormError] = useState('')
@@ -250,8 +254,13 @@ export function FoodCheckoutOrderPage() {
   useEffect(() => {
     if (!state.token) return undefined
     const controller = new AbortController()
+    setPaymentMethodsLoading(true)
+    setPaymentMethodsError('')
     Promise.all([
-      getFoodCheckoutPaymentMethods(controller.signal).catch(() => []),
+      getFoodCheckoutPaymentMethods(state.token, controller.signal).catch(error => {
+        if (!controller.signal.aborted) setPaymentMethodsError(error.status === 401 ? 'Your session may have expired. Sign in again to load payment methods.' : error.message || 'Payment methods are unavailable.')
+        return []
+      }),
       getFoodCheckoutCoupons(state.token, controller.signal).catch(() => []),
     ]).then(([methods, availableCoupons]) => {
       if (controller.signal.aborted) return
@@ -260,9 +269,10 @@ export function FoodCheckoutOrderPage() {
       if (safeMethods.length && !safeMethods.some(item => item.id === paymentMethod)) setPaymentMethod(safeMethods[0].id)
       const safeCoupons = Array.isArray(availableCoupons) ? availableCoupons : []
       setCoupons(safeCoupons)
+      setPaymentMethodsLoading(false)
     })
     return () => controller.abort()
-  }, [state.token])
+  }, [state.token, paymentMethodsAttempt])
 
   const address = location?.formattedAddress || location?.address || location?.manualAddress || ''
   const locationForOrder = value => setLocation(value)
@@ -283,6 +293,7 @@ export function FoodCheckoutOrderPage() {
     setQuote(null)
     setQuotedKey('')
     setQuoteError('')
+    setQuoteLoading(false)
     if (!state.token || !state.cart?.items?.length || !address.trim() || !validPhone(phone)
       || location?.latitude == null || location?.longitude == null || !paymentMethod) return undefined
     let active = true
@@ -295,7 +306,7 @@ export function FoodCheckoutOrderPage() {
         .finally(() => { if (active) setQuoteLoading(false) })
     }, 300)
     return () => { active = false; clearTimeout(timer); controller.abort() }
-  }, [state.token, state.cart, address, phone, location?.latitude, location?.longitude, paymentMethod, note, couponCode])
+  }, [state.token, state.cart, address, phone, location?.latitude, location?.longitude, paymentMethod, note, couponCode, quoteAttempt])
 
   const applyCoupon = code => {
     const normalized = String(code || '').trim().toUpperCase()
@@ -395,7 +406,7 @@ export function FoodCheckoutOrderPage() {
 
             <section className="food-checkout-card">
               <h2><CheckoutIcon name="card"/>Payment Method</h2>
-              {paymentMethods.length ? <div className="food-payment-options">{paymentMethods.map(method => <label key={method.id} className={paymentMethod === method.id ? 'is-selected' : ''}><span className="food-payment-icon"><CheckoutIcon name={method.id === 'CASH_ON_DELIVERY' ? 'cash' : 'card'}/></span><input type="radio" name="food-payment" checked={paymentMethod === method.id} onChange={() => setPaymentMethod(method.id)}/><span><b>{method.label}</b><small>{method.id === 'CASH_ON_DELIVERY' ? 'Pay with cash when you receive your order' : 'Pay securely using an available online method'}</small></span><i aria-hidden="true">{paymentMethod === method.id ? '✓' : ''}</i></label>)}</div> : <p className="food-checkout-muted">Loading available payment methods…</p>}
+              {paymentMethods.length ? <div className="food-payment-options">{paymentMethods.map(method => <label key={method.id} className={paymentMethod === method.id ? 'is-selected' : ''}><span className="food-payment-icon"><CheckoutIcon name={method.id === 'CASH_ON_DELIVERY' ? 'cash' : 'card'}/></span><input type="radio" name="food-payment" checked={paymentMethod === method.id} onChange={() => setPaymentMethod(method.id)}/><span><b>{method.label}</b><small>{method.id === 'CASH_ON_DELIVERY' ? 'Pay with cash when you receive your order' : 'Pay securely using an available online method'}</small></span><i aria-hidden="true">{paymentMethod === method.id ? '✓' : ''}</i></label>)}</div> : paymentMethodsLoading ? <p className="food-checkout-muted" role="status">Loading available payment methods…</p> : <div className="food-checkout-error" role="alert">{paymentMethodsError || 'Payment methods are unavailable.'} <button className="food-checkout-retry" type="button" onClick={() => setPaymentMethodsAttempt(attempt => attempt + 1)}>Retry</button></div>}
             </section>
           </div>
 
@@ -410,7 +421,7 @@ export function FoodCheckoutOrderPage() {
               <div><span>Delivery fee</span><b>{quote ? money(quote.deliveryFee) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
               <div className="food-checkout-discount"><span>Discount{quote?.couponCode ? ` (${quote.couponCode})` : couponCode ? ` (${couponCode})` : ''}</span><b>{quote ? `−${money(quote.discount)}` : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
               <div className="food-checkout-grand"><span>Total Payable</span><b>{quote ? money(quote.total) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
-              {quoteError && <p className="food-checkout-error" role="alert">{quoteError}</p>}
+              {quoteError && <div className="food-checkout-error" role="alert"><span>{/direction|routing/i.test(quoteError) ? 'The route service is temporarily unavailable, so we can’t confirm the delivery fee yet.' : quoteError}</span><button className="food-checkout-retry" type="button" onClick={() => setQuoteAttempt(attempt => attempt + 1)}>Retry quote</button></div>}
               {!address.trim() && <p className="food-checkout-quote-hint">Select a delivery address to get your server-confirmed total.</p>}
             </section>
             <ErrorNotice>{formError || state.error}</ErrorNotice>
