@@ -1,0 +1,45 @@
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+from pathlib import Path
+out=Path(r'D:\Project\AOP Project\frontend\output\pdf\Dorkar_Backend_Performance_Audit.pdf')
+NAVY=colors.HexColor('#15243A'); MUTED=colors.HexColor('#5B687A'); PALE=colors.HexColor('#F5F7FB')
+s=getSampleStyleSheet()
+s.add(ParagraphStyle(name='TitleX',parent=s['Title'],fontName='Helvetica-Bold',fontSize=23,leading=28,textColor=NAVY,alignment=TA_LEFT,spaceAfter=7))
+s.add(ParagraphStyle(name='SubX',parent=s['Normal'],fontName='Helvetica',fontSize=9.5,leading=14,textColor=MUTED,spaceAfter=13))
+s.add(ParagraphStyle(name='H1X',parent=s['Heading1'],fontName='Helvetica-Bold',fontSize=14,leading=18,textColor=NAVY,spaceBefore=12,spaceAfter=7))
+s.add(ParagraphStyle(name='BodyX',parent=s['BodyText'],fontName='Helvetica',fontSize=9,leading=13,textColor=colors.HexColor('#263449'),spaceAfter=5))
+s.add(ParagraphStyle(name='CellX',parent=s['BodyText'],fontName='Helvetica',fontSize=7.8,leading=10.3,textColor=colors.HexColor('#263449')))
+s.add(ParagraphStyle(name='CellBoldX',parent=s['BodyText'],fontName='Helvetica-Bold',fontSize=8,leading=10.3,textColor=NAVY))
+P=lambda v,st='BodyX':Paragraph(v,s[st])
+def footer(c,d):
+ c.saveState(); w,h=letter; c.setStrokeColor(colors.HexColor('#E4E9F0')); c.line(d.leftMargin,.52*inch,w-d.rightMargin,.52*inch); c.setFont('Helvetica',7.5); c.setFillColor(MUTED); c.drawString(d.leftMargin,.34*inch,'Dorkar | Backend Performance Engineering Audit'); c.drawRightString(w-d.rightMargin,.34*inch,str(d.page)); c.restoreState()
+doc=SimpleDocTemplate(str(out),pagesize=letter,rightMargin=.62*inch,leftMargin=.62*inch,topMargin=.58*inch,bottomMargin=.72*inch,title='Dorkar Backend Performance Engineering Audit',author='Dorkar Engineering')
+st=[]
+st += [P('Dorkar Backend Performance Audit','TitleX'),P('Prioritized code audit, staged fixes, and verification status | 5 December 2026','SubX')]
+box=Table([[P('Audit scope','CellBoldX'),P('Java Spring Boot, MySQL, HikariCP, Redis, OpenSearch, Caffeine, H3 rider discovery, OSRM routing, and Render deployment. Findings below distinguish repository evidence from runtime measurements that were unavailable.','CellX')]],colWidths=[1.15*inch,5.72*inch])
+box.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),PALE),('BOX',(0,0),(-1,-1),.5,colors.HexColor('#E2E8F0')),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),9),('RIGHTPADDING',(0,0),(-1,-1),9),('TOPPADDING',(0,0),(-1,-1),8),('BOTTOMPADDING',(0,0),(-1,-1),8)]))
+st += [box,P('Prioritized findings','H1X')]
+rows=[[P('Priority','CellBoldX'),P('Finding','CellBoldX'),P('Performance risk','CellBoldX')],
+[P('P0','CellBoldX'),P('Ride dispatch routes each nearby rider through OSRM before applying the configured candidate limit. Matching is called inside a transaction.','CellX'),P('Routing latency can extend lock and DB connection time; route calls grow with rider count.','CellX')],
+[P('P0','CellBoldX'),P('The dispatch scheduler scans all waiting rides every five seconds without a page or batch limit.','CellX'),P('Queue growth can increase DB work, CPU use, and dispatch delay.','CellX')],
+[P('P1','CellBoldX'),P('H3 nearby lookup makes multiple Redis calls across cells and rider records. GPS updates also issue separate writes and database lookups.','CellX'),P('Extra Redis round trips and DB activity during frequent location updates.','CellX')],
+[P('P1','CellBoldX'),P('Some order and search-projector transactions include external OSRM or OpenSearch requests.','CellX'),P('Network delays can keep transactions and connections open longer.','CellX')],
+[P('P1','CellBoldX'),P('A valid OpenSearch zero-hit result previously triggered broad MySQL LIKE fallback; the food category query used a mismatched field path.','CellX'),P('Unnecessary SQL searches and avoidable search failures.','CellX')],
+[P('P2','CellBoldX'),P('Some order-history reads return all records; recent() trims only after loading the full list.','CellX'),P('More DB, memory, and serialization work as history grows.','CellX')],
+[P('P2','CellBoldX'),P('Restaurant/menu Caffeine cache names are evicted, but no @Cacheable reads were found. Food-search Redis cache includes short-lived availability state.','CellX'),P('Potentially unused cache work and brief stale availability.','CellX')],
+[P('P2','CellBoldX'),P('Actuator exposes health/info only. Repository config cannot confirm production Redis/OpenSearch wiring.','CellX'),P('Pool tuning and production performance cannot be verified from code alone.','CellX')]]
+t=Table(rows,colWidths=[.62*inch,3.63*inch,2.62*inch],repeatRows=1)
+t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#EAF0F7')),('GRID',(0,0),(-1,-1),.35,colors.HexColor('#E2E8F0')),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),6),('RIGHTPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),6),('BOTTOMPADDING',(0,0),(-1,-1),6),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#FBFCFE')])]))
+st += [t,P('Measurement gaps','H1X'),P('No production/staging API p50/p95/p99, SQL execution plans, Hikari active/idle/pending counts, Redis/OpenSearch timings, CPU, or memory measurements were available. No MySQL EXPLAIN was run. Environment-based Redis/OpenSearch configuration could not be verified against the Render dashboard. These are measurement gaps, not evidence that a service is disabled.','BodyX') ,P('Changes and verification','TitleX'),P('Two limited backend stages were implemented after documenting the audit findings. No frontend, Android, configuration, or unrelated business logic was changed.','SubX'),P('Stage 1 - Bound ride-routing work','H1X'),P('RiderMatchingService now orders H3-discovered candidates by straight-line distance and applies the configured route-candidate limit before OSRM requests. OSRM still ranks candidates within that shortlist. This bounds routing calls, with the tradeoff that riders outside the shortlist are not considered for route-time ranking.','BodyX'),P('Stage 2 - Avoid unnecessary SQL fallback','H1X'),P('FoodSearchService now treats a successful OpenSearch zero-hit response as a valid empty result instead of running broad MySQL LIKE fallback. The category filter now uses the mapped categoryKey keyword field.','BodyX'),P('Files changed','H1X')]
+for f in ['src/main/java/com/dorkar/rider/service/RiderMatchingService.java','src/main/java/com/dorkar/food/service/FoodSearchService.java','src/test/java/com/dorkar/rider/service/RiderMatchingServiceTest.java','src/test/java/com/dorkar/food/service/FoodSearchServiceTest.java']: st.append(P('&bull; '+f))
+st += [P('Verification results','H1X')]
+vr=[[P('Check','CellBoldX'),P('Result','CellBoldX')],[P('Focused RiderMatchingServiceTest and FoodSearchServiceTest','CellX'),P('PASS - 4 tests, 0 failures, 0 errors.','CellX')],[P('mvn clean package -DskipTests','CellX'),P('PASS - BUILD SUCCESS; compilation completed with tests skipped.','CellX')],[P('Full Maven test suite','CellX'),P('FAIL - Spring context could not initialize because Redis URL was empty.','CellX')],[P('Benchmark','CellX'),P('Not run - no controlled staging environment or production metrics. No numeric improvement is claimed.','CellX')]]
+t2=Table(vr,colWidths=[2.65*inch,4.22*inch],repeatRows=1); t2.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#EAF0F7')),('GRID',(0,0),(-1,-1),.35,colors.HexColor('#E2E8F0')),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),7),('RIGHTPADDING',(0,0),(-1,-1),7),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#FBFCFE')])]))
+st += [t2,P('Test-environment database caution','H1X'),P('The failed full-suite startup used the dev profile and connected to the configured remote MySQL database before failing at Redis initialization. The dev profile has Hibernate ddl-auto=update. No explicit schema-change output was observed, but it is not possible to certify that Hibernate made no schema updates. The run was stopped; no further application or database connections were made.','BodyX'),P('Recommended next stages','H1X')]
+for x in ['Add staging observability: endpoint latency histograms, SQL timings, Hikari metrics, Redis/OpenSearch timings, and CPU/memory.','Move external network calls outside DB transactions, starting with ride matching and order placement.','Bound the waiting-ride scheduler with safe batch/claim semantics; batch or pipeline Redis location access and writes.','Paginate order history and use measured query plans to select indexes.','Validate production Redis/OpenSearch wiring, cache hit rates, and freshness; tune Hikari only from measured DB capacity and pool wait data.','Benchmark before/after in staging and report p50/p95/p99 and component timings.']: st.append(P('&bull; '+x))
+doc.build(st,onFirstPage=footer,onLaterPages=footer)
+print(out)

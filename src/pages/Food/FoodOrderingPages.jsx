@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { redirectToLogin, readAuthSession } from '../../auth/session'
+import { redirectToLogin, readAuthSession, signOut } from '../../auth/session'
 import CustomerLocationPicker from '../../components/CustomerLocationPicker'
 import { getMyProfile } from '../../services/profileApi'
 import { checkoutFoodCart, clearFoodCart, getFoodCart, getFoodCheckoutCoupons, getFoodCheckoutPaymentMethods, quoteFoodCart, updateFoodCart } from '../../services/foodOrderApi'
@@ -184,8 +184,38 @@ function validPhone(value) {
 
 function normalizedPhone(value) { return String(value || '').replace(/[\s()-]/g, '') }
 
+function CheckoutIcon({ name }) {
+  const paths = {
+    profile: <><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.7-3.2 3.1-5 7-5s6.3 1.8 7 5"/></>,
+    cart: <><path d="M3 4h2l2.3 11.2a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
+    orders: <><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16M8 14h3m-3 3h6"/></>,
+    pin: <><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></>,
+    card: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/></>,
+    settings: <><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L7.3 15a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/></>,
+    logout: <><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-4 4-4-4-4m4 4H8"/></>,
+    location: <><path d="M12 21s7-6.4 7-12a7 7 0 1 0-14 0c0 5.6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.3"/></>,
+    phone: <><path d="M6 3h4l2 5-3 2a15 15 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2Z"/></>,
+    ticket: <><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4Z"/><path d="M12 8v1m0 2v1m0 2v2"/></>,
+    cash: <><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.01M18 15h.01"/></>,
+    food: <><path d="M5 3v7m3-7v7m-3-3h3M7 10v11m9-18v18m0-18c3 4 3 8 0 10"/></>,
+  }
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.profile}</svg>
+}
+
+const checkoutAccountLinks = [
+  ['profile', 'My Profile', '/profile'],
+  ['cart', 'Place Order', '/checkout'],
+  ['orders', 'My Orders', '/orders/history'],
+  ['pin', 'Saved Addresses', '/profile#saved-locations'],
+  ['card', 'Payment Methods', '/payment'],
+  ['ticket', 'Coupons & Offers', '#checkout-coupon'],
+  ['settings', 'Settings', '/settings'],
+]
+
 export function FoodCheckoutOrderPage() {
   const state = useFoodCart()
+  const [profile, setProfile] = useState(() => state.session?.user || {})
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [location, setLocation] = useState(() => { try { return JSON.parse(localStorage.getItem('dorkar-selected-location') || 'null') } catch { return null } })
   const [showLocationPicker, setShowLocationPicker] = useState(false)
   const [phone, setPhone] = useState(() => accountPhone(readAuthSession()?.user))
@@ -203,12 +233,14 @@ export function FoodCheckoutOrderPage() {
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState(null)
   const [formError, setFormError] = useState('')
+  const submitLock = useRef(false)
 
   useEffect(() => {
     const token = state.token
     if (!token) return undefined
     const controller = new AbortController()
     getMyProfile(token, controller.signal).then(profile => {
+      setProfile(profile || {})
       const saved = accountPhone(profile)
       if (saved && !phoneEdited) setPhone(saved)
     }).catch(() => {})
@@ -273,6 +305,7 @@ export function FoodCheckoutOrderPage() {
   }
 
   const placeOrder = async event => {
+    if (submitLock.current) return
     event.preventDefault(); setFormError(''); state.setError('')
     if (!state.token) { redirectToLogin('/checkout'); return }
     if (!state.cart?.items?.length) { setFormError('Your cart is empty. Add a food item before checkout.'); return }
@@ -280,6 +313,7 @@ export function FoodCheckoutOrderPage() {
     if (location?.latitude == null || location?.longitude == null || !Number.isFinite(Number(location.latitude)) || !Number.isFinite(Number(location.longitude))) { setFormError('Select the exact delivery point on the map so the restaurant can confirm delivery distance and fee.'); return }
     if (!validPhone(phone)) { setFormError('Enter a valid Bangladesh mobile number.'); return }
     if (!quote || quotedKey !== currentQuoteKey) { setFormError(quoteError || 'Wait for the server to confirm your order total.'); return }
+    submitLock.current = true
     setSubmitting(true)
     try {
       const order = await checkoutFoodCart({
@@ -297,26 +331,93 @@ export function FoodCheckoutOrderPage() {
       setSuccess(order)
     } catch (reason) {
       setFormError(reason.message || 'Your order could not be placed. Check the delivery details and try again.')
-    } finally { setSubmitting(false) }
+    } finally { submitLock.current = false; setSubmitting(false) }
   }
 
-  if (success) return <section className="food-order-page">{pageHeading('Order placed', 'The restaurant and Dorkar received your food order.')}<div className="food-order-success"><span>✓</span><h2>Thanks, your order is confirmed.</h2><p>{success.id ? `Order #${success.id} is now in your order history.` : 'You can track updates from your order history.'}</p><div><a className="button primary" href="/orders/history">View order history</a><a className="button outline" href="/food/restaurants">Browse more food</a></div></div></section>
+  const customer = profile || state.session?.user || {}
+  const customerName = customer.name || customer.fullName || 'Your account'
+  const customerAvatar = customer.avatarUrl || customer.profileImageUrl || ''
+  const customerInitials = customerName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || 'U'
+  const customerRole = customer.role ? String(customer.role).toLowerCase().replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()) : 'Dorkar account'
 
-  return <section className="food-order-page">
-    {pageHeading('Place order', 'Review delivery, items, and your server-confirmed total.')}
+  if (success) return <section className="food-order-page food-checkout-page"><div className="food-order-success"><span>✓</span><h2>Your order was placed</h2><p>{success.id ? `Order #${success.id} is now in your order history.` : 'You can track updates from your order history.'}</p><div><a className="button primary" href="/orders/history">View order history</a><a className="button outline" href="/food/restaurants">Browse more food</a></div></div></section>
+
+  return <section className="food-order-page food-checkout-page">
     {!state.token && <div className="food-order-empty"><b>Sign in to place your order</b><p>Your cart is saved on this device. Sign in to attach it to your account and continue.</p><button className="button primary" type="button" onClick={() => redirectToLogin('/checkout')}>Sign in to continue</button></div>}
-    {state.cart?.items?.length > 0 && <div className="food-checkout-layout">
-      <form className="food-checkout-form" onSubmit={placeOrder}>
-        <section className="food-checkout-card"><h2>Delivery location</h2><button className="food-checkout-address" type="button" onClick={() => setShowLocationPicker(value => !value)}><span className="food-checkout-address-icon">⌖</span><span><b>Deliver to {location?.label || 'Home'}</b><small>{address || 'Choose a delivery address'}</small></span><span aria-hidden="true">›</span></button>{showLocationPicker && <div className="food-checkout-location-picker"><CustomerLocationPicker compact label="Delivery address" value={location} onSelect={value => { locationForOrder(value); setShowLocationPicker(false) }} showAddressDetails={false}/></div>}<label className="food-order-field"><span>Delivery note <small>Optional</small></span><textarea value={note} onChange={event => setNote(event.target.value)} placeholder="Apartment, floor, or instructions for the rider" rows="2" maxLength="500"/></label></section>
-        <section className="food-checkout-card"><h2>Contact phone</h2><label className="food-order-field"><span>Phone number</span><input value={phone} onChange={event => { setPhoneEdited(true); setPhone(event.target.value) }} placeholder="01XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={Boolean(phone && !validPhone(phone) && phoneEdited)}/></label><small className="food-account-phone-hint">Prefilled from your Dorkar account. You can change it for this order.</small></section>
-        <section className="food-checkout-card"><h2>Order summary</h2><div className="food-checkout-lines">{state.cart.items.map(item => <div className="food-checkout-line" key={item.slug}><span className="food-checkout-thumb">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : '🍽'}</span><span className="food-checkout-line-copy"><b>{state.cart.restaurantName}</b><span>{item.name}</span><strong>{money(item.price)}</strong></span><b className="food-checkout-quantity">×{item.quantity}</b></div>)}</div></section>
-        <section className="food-checkout-card"><h2>Apply coupon</h2><div className="food-coupon-entry"><input aria-label="Coupon code" value={couponDraft} onChange={event => setCouponDraft(event.target.value.toUpperCase())} placeholder="Enter coupon code" maxLength="32"/><button type="button" className="button outline" onClick={() => applyCoupon(couponDraft)} disabled={!couponDraft.trim()}>Apply</button></div>{couponCode && <button className="food-coupon-remove" type="button" onClick={() => applyCoupon('')}>Remove {couponCode}</button>}{coupons.length > 0 && <div className="food-coupon-list">{coupons.map(coupon => <button type="button" key={coupon.code} onClick={() => applyCoupon(coupon.code)}><span><b>{coupon.title || coupon.code}</b><small>{coupon.description || `${coupon.code} · terms apply`}</small></span><strong>Use</strong></button>)}</div>}</section>
-        <section className="food-checkout-card"><h2>Payment method</h2>{paymentMethods.length ? <div className="food-payment-options">{paymentMethods.map(method => <label key={method.id} className={paymentMethod === method.id ? 'is-selected' : ''}><input type="radio" name="food-payment" checked={paymentMethod === method.id} onChange={() => setPaymentMethod(method.id)}/><span><b>{method.label}</b><small>{method.id === 'CASH_ON_DELIVERY' ? 'Pay when your order arrives' : 'Secure online payment'}</small></span><i>{paymentMethod === method.id ? '✓' : ''}</i></label>)}</div> : <p className="food-checkout-muted">Loading available payment methods…</p>}</section>
-        <section className="food-checkout-card food-checkout-price"><h2>Price details</h2><div><span>Item total</span><b>{quote ? money(quote.itemTotal) : '—'}</b></div><div><span>Delivery fee</span><b>{quote ? money(quote.deliveryFee) : '—'}</b></div><div className="food-checkout-discount"><span>Discount{quote?.couponCode ? ` (${quote.couponCode})` : ''}</span><b>{quote ? `−${money(quote.discount)}` : '—'}</b></div><div className="food-checkout-grand"><span>Total payable</span><b>{quote ? money(quote.total) : quoteLoading ? 'Calculating…' : '—'}</b></div>{quoteError && <p className="food-checkout-error" role="alert">{quoteError}</p>}</section>
-        <ErrorNotice>{formError || state.error}</ErrorNotice>
-        <button className="button primary food-place-order" type="submit" disabled={submitting || state.loading || state.saving || quoteLoading || !quote || quotedKey !== currentQuoteKey || !paymentMethods.length}>{submitting ? 'Placing order…' : quoteLoading ? 'Confirming total…' : quote ? `Place order · ${money(quote.total)}` : 'Place order'}</button>
-      </form>
-      <aside className="food-checkout-aside"><h2>{state.cart.restaurantName}</h2>{state.cart.items.map(item => <div key={item.slug}><span>{item.quantity} × {item.name}</span><b>{money(item.quantity * item.price)}</b></div>)}<a href="/cart">Edit cart</a></aside>
+    {state.token && state.loading && !state.cart && <p className="food-checkout-loading" role="status">Loading your cart and account details…</p>}
+    {state.token && state.cart?.items?.length > 0 && <div className="food-checkout-profile-layout">
+      <aside className={`food-checkout-account${accountMenuOpen ? ' is-open' : ''}`}>
+        <button className="food-checkout-account-toggle" type="button" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen(open => !open)}><span><CheckoutIcon name="profile"/> Account menu</span><span aria-hidden="true">{accountMenuOpen ? '−' : '+'}</span></button>
+        <div className="food-checkout-account-content">
+          <div className="food-checkout-user">
+            <span className="food-checkout-avatar">{customerAvatar ? <img src={customerAvatar} alt=""/> : customerInitials}</span>
+            <span className="food-checkout-user-copy"><b>{customerName}</b><small>{customerRole}</small></span>
+          </div>
+          <nav className="food-checkout-account-nav" aria-label="Account navigation">
+            {checkoutAccountLinks.map(([icon, label, href]) => <a key={label} href={href} className={label === 'Place Order' ? 'is-active' : ''} onClick={label === 'Coupons & Offers' ? event => { event.preventDefault(); document.getElementById('checkout-coupon')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } : undefined}><CheckoutIcon name={icon}/><span>{label}</span></a>)}
+          </nav>
+          <button className="food-checkout-logout" type="button" onClick={signOut}><CheckoutIcon name="logout"/><span>Log out</span></button>
+        </div>
+      </aside>
+
+      <div className="food-checkout-main">
+        <header className="food-order-heading food-checkout-heading">
+          <nav className="food-checkout-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><b>Place Order</b></nav>
+          <div className="food-checkout-title"><span className="food-checkout-title-icon"><CheckoutIcon name="cart"/></span><div><h1>Place Order</h1><p>Review your delivery details, apply a coupon, choose payment method and place your order.</p></div></div>
+        </header>
+
+        <form className="food-checkout-layout" onSubmit={placeOrder}>
+          <div className="food-checkout-form">
+            <section className="food-checkout-card">
+              <h2><CheckoutIcon name="location"/>Delivery Location</h2>
+              <button className="food-checkout-address" type="button" onClick={() => setShowLocationPicker(value => !value)} aria-expanded={showLocationPicker}>
+                <span className="food-checkout-address-icon"><CheckoutIcon name="location"/></span>
+                <span><b>Deliver to {location?.label || 'Home'}</b><small>{address || 'Choose a delivery address'}</small></span>
+                <span className="food-checkout-address-action">{showLocationPicker ? 'Close' : 'Change'} <span aria-hidden="true">{showLocationPicker ? '−' : '›'}</span></span>
+              </button>
+              {!address && <p className="food-checkout-address-hint">Choose a saved address or select the exact delivery point on the map.</p>}
+              {showLocationPicker && <div className="food-checkout-location-picker"><CustomerLocationPicker compact label="Delivery address" value={location} onSelect={value => { locationForOrder(value); setShowLocationPicker(false) }} showAddressDetails={false}/></div>}
+              <label className="food-order-field"><span>Delivery Note <small>Optional</small></span><textarea value={note} onChange={event => setNote(event.target.value)} placeholder="Apartment, floor, or any special instruction for the rider…" rows="2" maxLength="500"/></label>
+            </section>
+
+            <section className="food-checkout-card">
+              <h2><CheckoutIcon name="phone"/>Contact Phone</h2>
+              <label className="food-order-field"><span>Phone number</span><input value={phone} onChange={event => { setPhoneEdited(true); setPhone(event.target.value) }} placeholder="01XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={Boolean(phone && !validPhone(phone) && phoneEdited)}/></label>
+              <small className="food-account-phone-hint">Prefilled from your Dorkar account. You can change it for this order.</small>
+            </section>
+
+            <section className="food-checkout-card" id="checkout-coupon">
+              <h2><CheckoutIcon name="ticket"/>Apply Coupon</h2>
+              <div className="food-coupon-entry"><label className="sr-only" htmlFor="checkout-coupon-code">Coupon code</label><input id="checkout-coupon-code" value={couponDraft} onChange={event => setCouponDraft(event.target.value.toUpperCase())} placeholder="Enter coupon code" maxLength="32"/><button type="button" className="button outline" onClick={() => applyCoupon(couponDraft)} disabled={!couponDraft.trim()}>Apply</button></div>
+              {couponCode && <button className="food-coupon-remove" type="button" onClick={() => applyCoupon('')}>Remove {couponCode}</button>}
+              {coupons.length > 0 && <div className="food-coupon-list">{coupons.map(coupon => <button type="button" key={coupon.code} onClick={() => applyCoupon(coupon.code)}><span><b>{coupon.title || coupon.code}</b><small>{coupon.description || `${coupon.code} · terms apply`}</small></span><strong>Use</strong></button>)}</div>}
+            </section>
+
+            <section className="food-checkout-card">
+              <h2><CheckoutIcon name="card"/>Payment Method</h2>
+              {paymentMethods.length ? <div className="food-payment-options">{paymentMethods.map(method => <label key={method.id} className={paymentMethod === method.id ? 'is-selected' : ''}><span className="food-payment-icon"><CheckoutIcon name={method.id === 'CASH_ON_DELIVERY' ? 'cash' : 'card'}/></span><input type="radio" name="food-payment" checked={paymentMethod === method.id} onChange={() => setPaymentMethod(method.id)}/><span><b>{method.label}</b><small>{method.id === 'CASH_ON_DELIVERY' ? 'Pay with cash when you receive your order' : 'Pay securely using an available online method'}</small></span><i aria-hidden="true">{paymentMethod === method.id ? '✓' : ''}</i></label>)}</div> : <p className="food-checkout-muted">Loading available payment methods…</p>}
+            </section>
+          </div>
+
+          <aside className="food-checkout-summary" aria-label="Order summary and total">
+            <div className="food-checkout-summary-heading"><span><CheckoutIcon name="food"/></span><h2>Order Summary</h2></div>
+            <div className="food-checkout-restaurant"><span className="food-checkout-restaurant-mark"><CheckoutIcon name="food"/></span><span><b>{state.cart.restaurantName}</b><small>{state.cart.items.length} {state.cart.items.length === 1 ? 'item' : 'items'} in your order</small></span><a href="/cart" aria-label="Edit cart">›</a></div>
+            <div className="food-checkout-lines">{state.cart.items.map(item => <div className="food-checkout-line" key={item.slug}><span className="food-checkout-thumb">{item.imageUrl ? <img src={item.imageUrl} alt={item.name}/> : <CheckoutIcon name="food"/>}</span><span className="food-checkout-line-copy"><b>{item.name}</b><span>{money(item.price)} each</span></span><b className="food-checkout-quantity">×{item.quantity}</b></div>)}</div>
+            <a className="food-checkout-edit-cart" href="/cart">Edit cart</a>
+            <section className="food-checkout-price" aria-live="polite">
+              <h3><CheckoutIcon name="orders"/>Price Details</h3>
+              <div><span>Item total</span><b>{quote ? money(quote.itemTotal) : quoteLoading ? 'Calculating…' : 'Complete details for quote'}</b></div>
+              <div><span>Delivery fee</span><b>{quote ? money(quote.deliveryFee) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
+              <div className="food-checkout-discount"><span>Discount{quote?.couponCode ? ` (${quote.couponCode})` : couponCode ? ` (${couponCode})` : ''}</span><b>{quote ? `−${money(quote.discount)}` : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
+              <div className="food-checkout-grand"><span>Total Payable</span><b>{quote ? money(quote.total) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
+              {quoteError && <p className="food-checkout-error" role="alert">{quoteError}</p>}
+              {!address.trim() && <p className="food-checkout-quote-hint">Select a delivery address to get your server-confirmed total.</p>}
+            </section>
+            <ErrorNotice>{formError || state.error}</ErrorNotice>
+            <button className="button primary food-place-order" type="submit" disabled={submitting || state.loading || state.saving || quoteLoading || !quote || quotedKey !== currentQuoteKey || !paymentMethods.length}>{submitting ? 'Placing order…' : quoteLoading ? 'Confirming total…' : quote ? `Place Order · ${money(quote.total)}` : 'Place Order'}</button>
+          </aside>
+        </form>
+      </div>
     </div>}
     {state.cart?.items?.length === 0 && !state.loading && state.token && <div className="food-order-empty"><b>Your cart is empty</b><p>Add food before you check out.</p><a className="button primary" href="/food/restaurants">Browse restaurants</a></div>}
   </section>
