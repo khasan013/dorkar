@@ -184,6 +184,10 @@ function validPhone(value) {
 
 function normalizedPhone(value) { return String(value || '').replace(/[\s()-]/g, '') }
 
+function isCashPaymentMethod(method) {
+  return /cash|cod|pay on delivery/i.test(`${method?.id || ''} ${method?.label || ''}`)
+}
+
 function CheckoutIcon({ name }) {
   const paths = {
     profile: <><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.7-3.2 3.1-5 7-5s6.3 1.8 7 5"/></>,
@@ -350,6 +354,7 @@ export function FoodCheckoutOrderPage() {
   const customerAvatar = customer.avatarUrl || customer.profileImageUrl || ''
   const customerInitials = customerName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || 'U'
   const customerRole = customer.role ? String(customer.role).toLowerCase().replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()) : 'Dorkar account'
+  const hasOnlinePaymentMethod = paymentMethods.some(method => /online|card|bkash|nagad|wallet|ssl/i.test(`${method.id} ${method.label}`))
 
   if (success) return <section className="food-order-page food-checkout-page"><div className="food-order-success"><span>✓</span><h2>Your order was placed</h2><p>{success.id ? `Order #${success.id} is now in your order history.` : 'You can track updates from your order history.'}</p><div><a className="button primary" href="/orders/history">View order history</a><a className="button outline" href="/food/restaurants">Browse more food</a></div></div></section>
 
@@ -391,22 +396,24 @@ export function FoodCheckoutOrderPage() {
               <label className="food-order-field"><span>Delivery Note <small>Optional</small></span><textarea value={note} onChange={event => setNote(event.target.value)} placeholder="Apartment, floor, or any special instruction for the rider…" rows="2" maxLength="500"/></label>
             </section>
 
-            <section className="food-checkout-card">
-              <h2><CheckoutIcon name="phone"/>Contact Phone</h2>
-              <label className="food-order-field"><span>Phone number</span><input value={phone} onChange={event => { setPhoneEdited(true); setPhone(event.target.value) }} placeholder="01XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={Boolean(phone && !validPhone(phone) && phoneEdited)}/></label>
-              <small className="food-account-phone-hint">Prefilled from your Dorkar account. You can change it for this order.</small>
-            </section>
+            <div className="food-checkout-secondary-fields">
+              <section className="food-checkout-card">
+                <h2><CheckoutIcon name="phone"/>Contact Phone</h2>
+                <label className="food-order-field"><span>Phone number</span><input value={phone} onChange={event => { setPhoneEdited(true); setPhone(event.target.value) }} placeholder="01XXXXXXXXX" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={Boolean(phone && !validPhone(phone) && phoneEdited)}/></label>
+                <small className="food-account-phone-hint">Prefilled from your Dorkar account. You can change it for this order.</small>
+              </section>
 
-            <section className="food-checkout-card" id="checkout-coupon">
-              <h2><CheckoutIcon name="ticket"/>Apply Coupon</h2>
-              <div className="food-coupon-entry"><label className="sr-only" htmlFor="checkout-coupon-code">Coupon code</label><input id="checkout-coupon-code" value={couponDraft} onChange={event => setCouponDraft(event.target.value.toUpperCase())} placeholder="Enter coupon code" maxLength="32"/><button type="button" className="button outline" onClick={() => applyCoupon(couponDraft)} disabled={!couponDraft.trim()}>Apply</button></div>
-              {couponCode && <button className="food-coupon-remove" type="button" onClick={() => applyCoupon('')}>Remove {couponCode}</button>}
-              {coupons.length > 0 && <div className="food-coupon-list">{coupons.map(coupon => <button type="button" key={coupon.code} onClick={() => applyCoupon(coupon.code)}><span><b>{coupon.title || coupon.code}</b><small>{coupon.description || `${coupon.code} · terms apply`}</small></span><strong>Use</strong></button>)}</div>}
-            </section>
+              <section className="food-checkout-card" id="checkout-coupon">
+                <h2><CheckoutIcon name="ticket"/>Apply Coupon</h2>
+                <div className="food-coupon-entry"><label className="sr-only" htmlFor="checkout-coupon-code">Coupon code</label><input id="checkout-coupon-code" value={couponDraft} onChange={event => setCouponDraft(event.target.value.toUpperCase())} placeholder="Enter coupon code" maxLength="32"/><button type="button" className="button outline" onClick={() => applyCoupon(couponDraft)} disabled={!couponDraft.trim()}>Apply</button></div>
+                {couponCode && <button className="food-coupon-remove" type="button" onClick={() => applyCoupon('')}>Remove {couponCode}</button>}
+                {coupons.length > 0 && <div className="food-coupon-list">{coupons.map(coupon => <button type="button" key={coupon.code} onClick={() => applyCoupon(coupon.code)}><span><b>{coupon.title || coupon.code}</b><small>{coupon.description || `${coupon.code} · terms apply`}</small></span><strong>Use</strong></button>)}</div>}
+              </section>
+            </div>
 
             <section className="food-checkout-card">
               <h2><CheckoutIcon name="card"/>Payment Method</h2>
-              {paymentMethods.length ? <div className="food-payment-options">{paymentMethods.map(method => <label key={method.id} className={paymentMethod === method.id ? 'is-selected' : ''}><span className="food-payment-icon"><CheckoutIcon name={method.id === 'CASH_ON_DELIVERY' ? 'cash' : 'card'}/></span><input type="radio" name="food-payment" checked={paymentMethod === method.id} onChange={() => setPaymentMethod(method.id)}/><span><b>{method.label}</b><small>{method.id === 'CASH_ON_DELIVERY' ? 'Pay with cash when you receive your order' : 'Pay securely using an available online method'}</small></span><i aria-hidden="true">{paymentMethod === method.id ? '✓' : ''}</i></label>)}</div> : paymentMethodsLoading ? <p className="food-checkout-muted" role="status">Loading available payment methods…</p> : <div className="food-checkout-error" role="alert">{paymentMethodsError || 'Payment methods are unavailable.'} <button className="food-checkout-retry" type="button" onClick={() => setPaymentMethodsAttempt(attempt => attempt + 1)}>Retry</button></div>}
+              {paymentMethods.length ? <div className="food-payment-options">{paymentMethods.map(method => <label key={method.id} className={paymentMethod === method.id ? 'is-selected' : ''}><span className="food-payment-icon"><CheckoutIcon name={isCashPaymentMethod(method) ? 'cash' : 'card'}/></span><input type="radio" name="food-payment" checked={paymentMethod === method.id} onChange={() => setPaymentMethod(method.id)}/><span><b>{method.label}</b><small>{isCashPaymentMethod(method) ? 'Pay with cash when you receive your order' : 'Pay securely using an available online method'}</small></span><i aria-hidden="true">{paymentMethod === method.id ? '✓' : ''}</i></label>)}{!hasOnlinePaymentMethod && <label className="food-payment-coming-soon" aria-disabled="true"><span className="food-payment-icon"><CheckoutIcon name="card"/></span><input type="radio" name="food-payment" disabled/><span><b>Pay Online</b><small>Coming soon — available after online payment setup</small></span><i aria-hidden="true"/></label>}</div> : paymentMethodsLoading ? <p className="food-checkout-muted" role="status">Loading available payment methods…</p> : <div className="food-checkout-error" role="alert">{paymentMethodsError || 'Payment methods are unavailable.'} <button className="food-checkout-retry" type="button" onClick={() => setPaymentMethodsAttempt(attempt => attempt + 1)}>Retry</button></div>}
             </section>
           </div>
 
