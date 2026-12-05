@@ -356,7 +356,7 @@ export function FoodCheckoutOrderPage() {
   const customerRole = customer.role ? String(customer.role).toLowerCase().replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()) : 'Dorkar account'
   const hasOnlinePaymentMethod = paymentMethods.some(method => /online|card|bkash|nagad|wallet|ssl/i.test(`${method.id} ${method.label}`))
 
-  if (success) return <section className="food-order-page food-checkout-page"><div className="food-order-success"><span>✓</span><h2>Your order was placed</h2><p>{success.id ? `Order #${success.id} is now in your order history.` : 'You can track updates from your order history.'}</p><div><a className="button primary" href="/orders/history">View order history</a><a className="button outline" href="/food/restaurants">Browse more food</a></div></div></section>
+  if (success) return <section className="food-order-page food-checkout-page"><div className="food-order-success"><span>✓</span><h2>Your order was placed</h2><p>{success.id ? `Order #${success.id} is now in your order history.` : 'You can track updates from your order history.'}</p><div>{success.id && <a className="button primary" href={`/orders/${encodeURIComponent(success.id)}/track`}>Track your order</a>}<a className="button outline" href="/orders/history">View order history</a></div></div></section>
 
   return <section className="food-order-page food-checkout-page">
     {!state.token && <div className="food-order-empty"><b>Sign in to place your order</b><p>Your cart is saved on this device. Sign in to attach it to your account and continue.</p><button className="button primary" type="button" onClick={() => redirectToLogin('/checkout')}>Sign in to continue</button></div>}

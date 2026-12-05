@@ -86,6 +86,7 @@ const protectedPaths = new Set([
   '/ride/confirm',
   '/ride/finding',
   '/orders/history',
+  '/orders/tracking',
   '/activity',
   '/admin',
   '/admin/dashboard',
@@ -175,7 +176,8 @@ const routes = {
 
 export default function Pages() {
   const requestedPath = window.location.pathname.replace(/\/$/, '') || '/'
-  const path = requestedPath === '/signin' ? '/login' : requestedPath === '/signup' ? '/register' : requestedPath
+  const foodOrderTrackMatch = requestedPath.match(/^\/orders\/(\d+)\/track$/)
+  const path = foodOrderTrackMatch ? '/orders/tracking' : requestedPath === '/signin' ? '/login' : requestedPath === '/signup' ? '/register' : requestedPath
   const session = readAuthSession()
   const [resolvedUser, setResolvedUser] = useState(session?.user || null)
   const partnerRouteNeedsRefresh = path === '/dashboard' || path.startsWith('/restaurant/') || path.startsWith('/rider/')
@@ -253,5 +255,5 @@ export default function Pages() {
   if (path.startsWith('/restaurant/')) return <Page />
   if (path.startsWith('/rider/')) return <Page />
   if (path === '/login' || path === '/register') return <><Page /><SiteFooter /></>
-  return <DetailedPage><Page /></DetailedPage>
+  return <DetailedPage><Page {...(path === '/orders/tracking' ? { orderId: foodOrderTrackMatch?.[1] || new URLSearchParams(window.location.search).get('id') } : {})} /></DetailedPage>
 }

@@ -24,3 +24,4 @@
 @keyframes order-history-spin{to{transform:rotate(360deg)}}
 @media(max-width:650px){.order-history-page{padding:24px 14px}.order-history-heading p{font-size:12px}.order-history-card{border-radius:16px}.order-history-card-heading{padding:17px}.order-history-table th,.order-history-table td{padding:12px 13px}.order-history-table td{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.order-history-loader{animation-duration:2s}}
+.order-history-track-link{display:inline-flex;align-items:center;gap:6px;color:#ef233c;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap}.order-history-track-link:hover{text-decoration:underline}

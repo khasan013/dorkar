@@ -43,12 +43,13 @@ export default function OrderHistoryPage() {
       {!loading && !error && orders.length === 0 && <div className="order-history-state"><span className="order-history-empty-icon">↗</span><b>No orders yet</b><p>Your completed and in-progress service requests will appear here.</p><a href="/services">Explore Dorkar services</a></div>}
       {!loading && !error && orders.length > 0 && <>
         <div className="order-history-card-heading"><div><h2>Recent activity</h2><p>{orders.length} {orders.length === 1 ? 'record' : 'records'}</p></div></div>
-        <div className="order-history-table-scroll"><table className="order-history-table"><thead><tr><th>Service</th><th>Details</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{orders.map(order => <tr key={`${order.serviceType}-${order.id}`}>
+        <div className="order-history-table-scroll"><table className="order-history-table"><thead><tr><th>Service</th><th>Details</th><th>Date</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>{orders.map(order => <tr key={`${order.serviceType}-${order.id}`}>
           <td><span className={`order-history-service service-${String(order.serviceType || '').toLowerCase()}`}>{formatService(order.serviceType)}</span><small>#{order.id}</small></td>
           <td>{getDescription(order.details)}</td>
           <td>{formatDate(order.createdAt)}</td>
           <td>{formatAmount(order.amount)}</td>
           <td><span className={`order-history-status status-${String(order.status || '').toLowerCase()}`}>{formatService(order.status)}</span></td>
+          <td>{String(order.serviceType).toUpperCase() === 'FOOD' && <a className="order-history-track-link" href={`/orders/${encodeURIComponent(order.id)}/track`}>Track order <span aria-hidden="true">→</span></a>}</td>
         </tr>)}</tbody></table></div>
       </>}
     </section>
