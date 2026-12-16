@@ -1,5 +1,5 @@
-import { ScreenContent } from '../PageRenderer'
+import ServiceTrackingPage from '../ServiceTrackingPage'
 
 export default function ParcelTrackingPage() {
-  return <ScreenContent path="/parcel/tracking" />
+  return <ServiceTrackingPage serviceType="PARCEL" />
 }
