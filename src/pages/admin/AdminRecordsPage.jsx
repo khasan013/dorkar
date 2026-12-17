@@ -122,16 +122,24 @@ export default function AdminRecordsPage({ title, description, source, serviceTy
     const controller = new AbortController()
     let timer = null
     let disposed = false
-    loadRecords(controller.signal).finally(() => {
+    const scheduleActivityRefresh = () => {
+      timer = window.setTimeout(async () => {
+        if (document.visibilityState === 'visible') {
+          await refreshPartnerActivity(controller.signal)
+        }
+        if (!disposed) scheduleActivityRefresh()
+      }, 30000)
+    }
+    loadRecords(controller.signal).finally(async () => {
       if (showPartnerAvailability && !disposed) {
-        refreshPartnerActivity(controller.signal)
-        timer = window.setInterval(() => refreshPartnerActivity(controller.signal), 2000)
+        await refreshPartnerActivity(controller.signal)
+        if (!disposed) scheduleActivityRefresh()
       }
     })
     return () => {
       disposed = true
       controller.abort()
-      if (timer !== null) window.clearInterval(timer)
+      if (timer !== null) window.clearTimeout(timer)
     }
     // A page mount represents one module; mutations trigger an explicit refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
