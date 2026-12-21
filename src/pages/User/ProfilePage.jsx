@@ -15,7 +15,8 @@ const navItems = [
   ['profile', 'Profile', '#profile-information'],
   ['settings', 'Settings', '/settings'],
   ['bookings', 'Order History', '/orders/history'],
-  ['locations', 'Saved Locations', '#saved-locations'],
+  ['rides', 'My Rides', '/ride/history'],
+  ['locations', 'Saved Locations', '/locations'],
   ['payment', 'Payment Methods', '/payment'],
   ['notifications', 'Notifications', '/notifications'],
 ]
@@ -46,7 +47,7 @@ export default function ProfilePage({ editable = false }) {
   const isRiderPartner = ['DELIVERY', 'DELIVERY_RIDER', 'FOOD_DELIVERY_RIDER', 'FOOD_RIDER', 'RIDE', 'RIDE_SHARE', 'RIDE_SHARE_DRIVER', 'RIDE_SHARE_RIDER', 'RIDE-SHARE', 'PARCEL_RIDER'].includes(partnerType)
   const visibleNavItems = isAdmin
     ? navItems.filter(([icon]) => icon === 'profile')
-    : navItems.filter(([icon]) => !(isRiderPartner && icon === 'locations'))
+    : navItems.filter(([icon]) => !(isRiderPartner && ['locations', 'rides'].includes(icon)))
   const [profile, setProfile] = useState(() => sessionProfile(session?.user))
   const [savedProfile, setSavedProfile] = useState(() => sessionProfile(session?.user))
   const [profileLoading, setProfileLoading] = useState(true)
@@ -235,7 +236,7 @@ export default function ProfilePage({ editable = false }) {
         </div>
         <nav className="profile-nav" aria-label="Profile menu">
           <span className="profile-nav-label">ACCOUNT</span>
-          {visibleNavItems.map(([icon, label, href]) => <a className={icon===(editable?'settings':'profile')?'active':''} href={href} key={icon}><ProfileIcon name={icon}/><span>{label}</span></a>)}
+          {visibleNavItems.map(([icon, label, href]) => <a className={icon===(editable?'settings':'profile')?'active':''} href={href} key={icon}><ProfileIcon name={icon === 'rides' ? 'bookings' : icon}/><span>{label}</span></a>)}
           {!isAdmin&&<span className="profile-nav-label profile-nav-label-secondary">PREFERENCES</span>}
           <button className="profile-logout-link" type="button" onClick={()=>setLogoutOpen(true)}><ProfileIcon name="logout"/><span>Log Out</span></button>
         </nav>

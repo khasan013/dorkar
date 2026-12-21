@@ -1,0 +1,14 @@
+ .ride-details-page{max-width:760px;margin:0 auto;padding:20px 16px 36px;color:#191b25}
+.ride-details-page>header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.ride-details-page>header a,.ride-details-summary>a{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:14px;background:#ffeef1;color:#d91c36;text-decoration:none;font-weight:800}
+.ride-details-page h1,.ride-details-page h2,.ride-details-page h3,.ride-details-page p{margin:0}
+.ride-details-page h1{font-size:26px}.ride-details-page h2{font-size:19px}.ride-details-page h3{font-size:15px}
+.ride-details-page p{color:#646c7b;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ride-details-box,.ride-details-summary{margin:10px 0;padding:15px;border:1px solid #e6e3e6;border-radius:16px;background:white}
+.ride-details-summary{display:flex;justify-content:space-between;align-items:center;background:#fff0f3;border-color:transparent;color:#d91c36}
+.ride-details-summary strong{font-size:22px}.ride-details-summary span{font-size:14px}
+.ride-details-location{display:flex;align-items:flex-start;gap:10px;margin-top:14px}
+.ride-details-location i{width:12px;height:12px;flex:none;border-radius:50%;background:#159447;margin-top:5px}
+.ride-details-location.destination i{background:#e71937}
+.ride-details-box .road-route-preview{margin-top:10px}.ride-details-box .road-route-preview-map{height:220px}
+.ride-details-link{display:inline-block;margin-top:10px;color:#d91c36;font-weight:700;text-decoration:none}

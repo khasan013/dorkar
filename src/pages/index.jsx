@@ -7,11 +7,13 @@ import SignInPage from './SignInPage'
 import SignUpPage from './SignUpPage'
 import UserDashboardPage from './User/UserDashboardPage'
 import ProfilePage from './User/ProfilePage'
+import SavedLocationsPage from './User/SavedLocationsPage'
 import SettingsPage from './User/SettingsPage'
 import RideBookingPage from './ride-shareing/RideBookingPage'
 import RideConfirmPage from './ride-shareing/RideConfirmPage'
 import RideFindingPage from './ride-shareing/RideFindingPage'
 import RideTrackingPage from './ride-shareing/RideTrackingPage'
+import RideDetailsPage from './ride-shareing/RideDetailsPage'
 import FoodRestaurantsPage from './Restaurant/FoodRestaurantsPage'
 import FoodDetailsPage from './Food/FoodDetailsPage'
 import CartPage from './Food/CartPage'
@@ -22,6 +24,7 @@ import ParcelTrackingPage from './parcel/ParcelTrackingPage'
 import BloodDonorSearchPage from './Blood/BloodDonorSearchPage'
 import BloodDonationRequestPage from './Blood/BloodDonationRequestPage'
 import DonorProfilePage from './Blood/DonorProfilePage'
+import { MatchedBloodRequestsPage, MyBloodRequestsPage } from './Blood/BloodActivityPages'
 import PaymentPage from './User/PaymentPage'
 import NotificationsPage from './User/NotificationsPage'
 import RideHistoryPage from './User/RideHistoryPage'
@@ -79,16 +82,23 @@ const protectedPaths = new Set([
   '/rider/performance',
   '/change-password',
   '/profile',
+  '/locations',
   '/settings',
   '/payment',
   '/notifications',
   '/ride/history',
+  '/ride/details',
   '/ride/confirm',
   '/ride/finding',
   '/ride/tracking',
   '/orders/history',
   '/orders/tracking',
   '/parcel/tracking',
+  '/blood/donors',
+  '/blood/request',
+  '/blood/donor-profile',
+  '/blood/requests',
+  '/blood/matches',
   '/activity',
   '/admin',
   '/admin/dashboard',
@@ -133,6 +143,7 @@ const routes = {
   '/admin/access': AdminRolesPage,
   '/admin/logs': AdminSystemLogsPage,
   '/settings': SettingsPage,
+  '/locations': SavedLocationsPage,
   '/restaurant/dashboard': RestaurantPartnerDashboardPage,
   '/restaurant/orders': RestaurantPartnerWorkspacePage,
   '/restaurant/menu': RestaurantPartnerWorkspacePage,
@@ -152,6 +163,7 @@ const routes = {
   '/ride/confirm': RideConfirmPage,
   '/ride/finding': RideFindingPage,
   '/ride/tracking': RideTrackingPage,
+  '/ride/details': RideDetailsPage,
   '/food/restaurants': FoodRestaurantsPage,
   '/food/details': FoodDetailsPage,
   '/cart': CartPage,
@@ -162,6 +174,8 @@ const routes = {
   '/blood/donors': BloodDonorSearchPage,
   '/blood/request': BloodDonationRequestPage,
   '/blood/donor-profile': DonorProfilePage,
+  '/blood/requests': MyBloodRequestsPage,
+  '/blood/matches': MatchedBloodRequestsPage,
   '/payment': PaymentPage,
   '/notifications': NotificationsPage,
   '/ride/history': RideHistoryPage,

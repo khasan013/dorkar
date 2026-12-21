@@ -9,7 +9,7 @@ const api = (import.meta.env.VITE_API_BASE_URL || 'https://dorker-backend.onrend
 const money = value => `৳ ${Number(value || 0).toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const options = [{ id: 'BIKE', title: 'Bike', subtitle: 'Fast & affordable', icon: '🏍️' }, { id: 'CAR', title: 'Car', subtitle: 'Comfortable · AC', icon: '🚘' }]
 const loadDraft = () => readRideDraft()
-const ridePayload = draft => ({ pickupLocation: locationLabel(draft.pickup) || 'Dhaka', dropoffLocation: locationLabel(draft.destination) || 'Dhaka', pickupLatitude: Number(draft.pickup.latitude), pickupLongitude: Number(draft.pickup.longitude), dropoffLatitude: Number(draft.destination.latitude), dropoffLongitude: Number(draft.destination.longitude), rideType: 'Bike', passengers: 1, paymentMethod: 'CASH_ON_DELIVERY' })
+const ridePayload = draft => ({ pickupLocation: locationLabel(draft.pickup) || 'Dhaka', dropoffLocation: locationLabel(draft.destination) || 'Dhaka', pickupLatitude: Number(draft.pickup.latitude), pickupLongitude: Number(draft.pickup.longitude), dropoffLatitude: Number(draft.destination.latitude), dropoffLongitude: Number(draft.destination.longitude), rideType: 'Bike', paymentMethod: 'CASH_ON_DELIVERY' })
 async function refreshQuote(draft, token) {
   const response = await fetch(`${api}/api/v1/rides/estimate`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(ridePayload(draft)) })
   const result = await response.json().catch(() => null)

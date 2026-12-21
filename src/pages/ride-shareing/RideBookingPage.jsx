@@ -59,7 +59,7 @@ export default function RideBookingPage() {
     if (!isDhakaPoint(pickup) || !isDhakaPoint(destination)) { setError('Set pickup and destination inside Dhaka before continuing.'); return }
     setBusy(true)
     try {
-      const response = await fetch(`${api}/api/v1/rides/estimate`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` }, body: JSON.stringify({ pickupLocation: address(pickup), dropoffLocation: address(destination), pickupLatitude: pickup.latitude, pickupLongitude: pickup.longitude, dropoffLatitude: destination.latitude, dropoffLongitude: destination.longitude, rideType: 'Bike', passengers: 1, paymentMethod: 'CASH_ON_DELIVERY' }) })
+      const response = await fetch(`${api}/api/v1/rides/estimate`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` }, body: JSON.stringify({ pickupLocation: address(pickup), dropoffLocation: address(destination), pickupLatitude: pickup.latitude, pickupLongitude: pickup.longitude, dropoffLatitude: destination.latitude, dropoffLongitude: destination.longitude, rideType: 'Bike', paymentMethod: 'CASH_ON_DELIVERY' }) })
       const result = await response.json().catch(() => null)
       if (!response.ok || result?.success === false) throw new Error(result?.message || `Could not find rides (${response.status})`)
       const quote = result?.data

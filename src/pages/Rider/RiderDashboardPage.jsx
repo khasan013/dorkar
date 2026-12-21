@@ -53,7 +53,7 @@ function WorkCard({ row, kind }) {
   const assigned = Boolean(row.assignmentStatus)
   const parcel = kind === 'PARCEL'
   const ride = kind === 'RIDE'
-  const title = ride ? `${row.rideType || 'Ride'} · ${row.passengers || 1} passenger${Number(row.passengers || 1) === 1 ? '' : 's'}` : parcel ? `${row.recipientName || 'Parcel recipient'} · ${row.parcelSize || 'Parcel'}` : row.restaurantName || 'Food order'
+  const title = ride ? `${row.rideType || 'Ride'}` : parcel ? `${row.recipientName || 'Parcel recipient'} · ${row.parcelSize || 'Parcel'}` : row.restaurantName || 'Food order'
   const subtitle = ride || parcel ? row.pickupAddress : row.restaurantAddress
   const destination = ride ? row.deliveryAddress : parcel ? row.deliveryAddress : row.deliveryAddress
   return <article className={`rider-work-card ${assigned ? 'is-assigned' : 'is-offer'}`}>
