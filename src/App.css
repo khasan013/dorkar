@@ -531,3 +531,35 @@ body:has(.auth-layout){background:radial-gradient(ellipse at 7% 15%,#fff0f3,tran
 .auth-required-mark{color:var(--red)}
 .auth-donor-reminder{margin-top:-9px;color:#a34a5d;font-size:11px;line-height:1.45}
 @media(max-width:767px){.auth-form .auth-register-pair{grid-template-columns:1fr;gap:13px}}
+@media(max-width:600px){
+  .app-main>.app-content:has(.how-page){padding:14px 12px 30px;overflow-x:hidden}
+  .how-page{gap:23px;padding:0}
+  .how-hero{grid-template-columns:minmax(0,1fr);gap:0;min-height:0;padding:20px 16px 0;border-radius:17px}
+  .how-hero-copy{width:100%;max-width:none}
+  .how-hero-copy>.eyebrow{font-size:9px}
+  .how-hero h1{margin:13px 0 7px;font-size:clamp(29px,8vw,35px);line-height:1.12;letter-spacing:-1.2px}
+  .how-hero-copy>p{max-width:34ch;font-size:12px;line-height:1.5}
+  .how-play-badge{width:150px;height:45px;margin-top:13px}
+  .how-hero-art{width:100%;min-height:0;height:auto;margin:4px 0 0;align-self:end;place-items:end center;line-height:0}
+  .how-hero-art img{display:block;width:min(100%,310px);height:auto;max-height:190px;object-fit:contain;object-position:center bottom;margin-bottom:-1px}
+  .how-hero-background{right:-24%;bottom:-22%;width:120%;opacity:.12}
+  .how-section-heading{margin-bottom:12px}
+  .how-section-heading h2{margin-top:7px;font-size:22px;line-height:1.2}
+  .how-section-heading p{font-size:12px;line-height:1.5}
+  .how-step-grid,.how-service-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  .how-step-card{min-height:174px;padding:48px 104px 14px 14px;border-radius:15px}
+  .how-step-number{top:10px;left:11px;width:28px;height:28px}
+  .how-step-art-frame{right:4px;bottom:0;width:94px;height:158px;margin:0;border-radius:12px 12px 0 0}
+  .how-step-art{width:100%;height:100%;object-fit:cover;object-position:center;transform:none}
+  .how-step-card h3{margin:0 0 5px;font-size:13px;line-height:1.3}
+  .how-step-card p{max-width:100%;font-size:10px;line-height:1.5}
+  .how-service-card{min-height:88px;gap:10px;padding:11px 36px 11px 11px;border-radius:13px}
+  .how-service-image{width:52px;height:52px;flex-basis:52px;border-radius:12px}
+  .how-service-card h3{font-size:12px}
+  .how-service-card p{font-size:10px;line-height:1.45}
+  .how-service-card>b{right:9px;bottom:10px;width:23px;height:23px}
+}
+@media(min-width:601px){
+  .how-hero{padding-bottom:0}
+  .how-hero-art{align-self:stretch;align-items:end}
+}
