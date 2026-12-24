@@ -28,8 +28,7 @@ const toLocalDateTime = value => {
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
   return date.toISOString().slice(0, 16)
 }
-const effectiveStatus = item => {
-  const now = Date.now()
+const effectiveStatus = (item, now = Date.now()) => {
   if (item.endAt && new Date(item.endAt).getTime() <= now && ['ACTIVE', 'SCHEDULED'].includes(item.status)) return 'EXPIRED'
   if (item.startAt && new Date(item.startAt).getTime() > now && item.status === 'ACTIVE') return 'SCHEDULED'
   if (item.status === 'SCHEDULED' && (!item.startAt || new Date(item.startAt).getTime() <= now)) return 'ACTIVE'
@@ -52,6 +51,7 @@ export default function PromotionsPage() {
   const token = session?.accessToken
   const [tab, setTab] = useState('promotions')
   const [rows, setRows] = useState([])
+  const [loadedAt, setLoadedAt] = useState(0)
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -69,19 +69,17 @@ export default function PromotionsPage() {
   const [imagePreview, setImagePreview] = useState('')
   const pageSize = 8
 
-  const load = useCallback(async signal => {
-    setLoading(true)
-    setError('')
-    try {
-      const [summaryResult, rowResult] = await Promise.all([
-        getAdminPromotionSummary(token, signal),
-        tab === 'scheduled' || tab === 'expired'
-          ? Promise.all([getAdminPromotions(token, signal), getAdminCoupons(token, signal), getAdminBanners(token, signal)]).then(lists => lists.flat())
-          : dataForTab[tab](token, signal),
-      ])
+  const load = useCallback(signal => Promise.all([
+      getAdminPromotionSummary(token, signal),
+      tab === 'scheduled' || tab === 'expired'
+        ? Promise.all([getAdminPromotions(token, signal), getAdminCoupons(token, signal), getAdminBanners(token, signal)]).then(lists => lists.flat())
+        : dataForTab[tab](token, signal),
+    ]).then(([summaryResult, rowResult]) => {
+      if (signal?.aborted) return
+      setLoadedAt(Date.now())
       setSummary(summaryResult || null)
       setRows(Array.isArray(rowResult) ? rowResult : [])
-    } catch (requestError) {
+    }).catch(requestError => {
       if (requestError.name !== 'AbortError') {
         setError(requestError.status === 401 || requestError.status === 403
           ? 'Your administrator session expired or does not have access to promotions.'
@@ -89,10 +87,9 @@ export default function PromotionsPage() {
         setRows([])
         setSummary(null)
       }
-    } finally {
+    }).finally(() => {
       if (!signal?.aborted) setLoading(false)
-    }
-  }, [tab, token])
+    }), [tab, token])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -103,7 +100,7 @@ export default function PromotionsPage() {
   useEffect(() => {
     if (editor?.kind !== 'banner' || bannerTarget !== 'RESTAURANT') return
     const controller = new AbortController()
-    setRestaurantLoad({ loading: true, error: '' })
+
     getPublicRestaurants(controller.signal).then(rows => {
       setRestaurantOptions(rows)
       setRestaurantLoad({ loading: false, error: '' })
@@ -117,7 +114,7 @@ export default function PromotionsPage() {
 
   const visibleRecords = useMemo(() => {
     const text = query.trim().toLowerCase()
-    const now = Date.now()
+    const now = loadedAt
     return rows.filter(item => {
       const type = String(item.recordType || (tab === 'scheduled' || tab === 'expired' ? item.bannerImageUrl ? 'banner' : item.code ? 'coupon' : 'promotion' : tab.slice(0, -1))).toLowerCase()
       const isExpired = item.status === 'EXPIRED' || (item.endAt && new Date(item.endAt).getTime() <= now)
@@ -127,18 +124,37 @@ export default function PromotionsPage() {
       if (tab !== 'scheduled' && tab !== 'expired' && type !== tab.slice(0, -1)) return false
       const fields = [item.name, item.title, item.code, item.description, item.serviceType, item.targetType]
       const matchesText = !text || fields.some(value => String(value || '').toLowerCase().includes(text))
-      const matchesStatus = statusFilter === 'ALL' || effectiveStatus(item) === statusFilter
+      const matchesStatus = statusFilter === 'ALL' || effectiveStatus(item, now) === statusFilter
       const matchesService = serviceFilter === 'ALL' || String(item.serviceType || 'ALL').toUpperCase() === serviceFilter
       return matchesText && matchesStatus && matchesService
     })
-  }, [rows, query, statusFilter, serviceFilter, tab])
+  }, [rows, query, statusFilter, serviceFilter, tab, loadedAt])
 
   const totalPages = Math.max(1, Math.ceil(visibleRecords.length / pageSize))
   const pageRows = visibleRecords.slice((page - 1) * pageSize, page * pageSize)
 
-  const selectTab = next => { setTab(next); setPage(1); setQuery(''); setStatusFilter('ALL'); setServiceFilter('ALL') }
+  const refresh = () => {
+    setLoading(true)
+    setError('')
+    return load()
+  }
+  const selectTab = next => {
+    if (next !== tab) {
+      setLoading(true)
+      setError('')
+      setTab(next)
+    }
+    setPage(1)
+    setQuery('')
+    setStatusFilter('ALL')
+    setServiceFilter('ALL')
+  }
+  const chooseBannerTarget = target => {
+    setBannerTarget(target)
+    if (target === 'RESTAURANT') setRestaurantLoad({ loading: true, error: '' })
+  }
   const startCreate = (kind = tab === 'banners' ? 'banner' : tab === 'coupons' ? 'coupon' : 'promotion', source = null, duplicate = false) => {
-    setBannerTarget(source?.targetType === 'FOOD' ? 'RESTAURANT' : source?.targetType || 'NONE')
+    chooseBannerTarget(source?.targetType === 'FOOD' ? 'RESTAURANT' : source?.targetType || 'NONE')
     setImagePreview(source?.bannerImageUrl || '')
     setEditor({ kind, source, duplicate })
     setError('')
@@ -249,8 +265,8 @@ export default function PromotionsPage() {
       setNotice('Saved successfully.')
       setSaveResult({ success: true, title: `${titleCase(kind)} ${source && !editor.duplicate ? 'updated' : 'created'} successfully`, message: 'Your changes have been saved.' })
       const nextTab = kind === 'banner' ? 'banners' : kind === 'coupon' ? 'coupons' : 'promotions'
-      if (tab !== nextTab) setTab(nextTab)
-      else await load()
+      if (tab !== nextTab) selectTab(nextTab)
+      else await refresh()
     } catch (requestError) {
       setError(requestError.message || 'The record could not be saved.')
       setSaveResult({ success: false, title: `Could not save ${kind}`, message: requestError.message || 'The record could not be saved. Please try again.' })
@@ -268,7 +284,7 @@ export default function PromotionsPage() {
       else if (kind === 'coupon') await setAdminCouponStatus(item.id, next, token)
       else await setAdminPromotionStatus(item.id, next, token)
       setNotice(`Status changed to ${titleCase(next)}.`)
-      await load()
+      await refresh()
     } catch (requestError) { setError(requestError.message || 'Status could not be changed.') }
   }
 
@@ -280,7 +296,7 @@ export default function PromotionsPage() {
       else if (kind === 'coupon') await deleteAdminCoupon(item.id, token)
       else await deleteAdminPromotion(item.id, token)
       setNotice('Record deleted.')
-      await load()
+      await refresh()
     } catch (requestError) { setError(requestError.message || 'Record could not be deleted.') }
   }
 
@@ -289,7 +305,7 @@ export default function PromotionsPage() {
   return <AdminLayout title="Promotions & Coupons" description="Create campaigns, manage coupon codes, and promote offers across Dorkar services.">
     {saveResult && <div className="promo-result-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSaveResult(null) }}><section className={`promo-result-dialog ${saveResult.success ? 'success' : 'failure'}`} role="alertdialog" aria-modal="true" aria-labelledby="promo-result-title" aria-describedby="promo-result-message"><span aria-hidden="true">{saveResult.success ? '✓' : '!'}</span><h2 id="promo-result-title">{saveResult.title}</h2><p id="promo-result-message">{saveResult.message}</p><button type="button" className="promo-button primary" autoFocus onClick={() => setSaveResult(null)} onKeyDown={event => { if (event.key === 'Escape') setSaveResult(null) }}>OK</button></section></div>}
     <div className="promotions-page">
-      {error && <div className="promo-alert" role="alert"><AdminIcon name="help" size={18}/><p>{error}</p><button type="button" onClick={() => load()}>Try again</button></div>}
+      {error && <div className="promo-alert" role="alert"><AdminIcon name="help" size={18}/><p>{error}</p><button type="button" onClick={refresh}>Try again</button></div>}
       {notice && <div className="promo-notice" role="status"><span>✓</span>{notice}<button type="button" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
 
       <section className="promo-stats" aria-label="Promotion summary">
@@ -303,7 +319,7 @@ export default function PromotionsPage() {
         <div className="promo-tabs" role="tablist" aria-label="Promotion categories">{tabs.map(item => <button key={item.id} className={tab === item.id ? 'active' : ''} type="button" role="tab" aria-selected={tab === item.id} onClick={() => selectTab(item.id)}>{item.label}{tab === item.id && <span>{visibleRecords.length}</span>}</button>)}
           <div className="promo-actions"><button className="promo-button secondary" type="button" onClick={() => startCreate('coupon')}><AdminIcon name="tag" size={16}/>Create Coupon</button><button className="promo-button primary" type="button" onClick={() => startCreate()}><span aria-hidden="true">＋</span>Create {tab === 'banners' ? 'Banner' : tab === 'coupons' ? 'Coupon' : 'Promotion'}</button></div>
         </div>
-        <div className="promo-list-header"><div><h2>{listTitle}</h2><p>Manage campaign content, timing, and publishing status.</p></div><button className="promo-refresh" type="button" onClick={() => load()} disabled={loading}><AdminIcon name="settings" size={16}/>Refresh</button></div>
+        <div className="promo-list-header"><div><h2>{listTitle}</h2><p>Manage campaign content, timing, and publishing status.</p></div><button className="promo-refresh" type="button" onClick={refresh} disabled={loading}><AdminIcon name="settings" size={16}/>Refresh</button></div>
         <div className="promo-filters"><label className="promo-search"><AdminIcon name="search" size={17}/><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder="Search by title, code, or service…" aria-label="Search promotions"/><button hidden={!query} type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button></label><label><span className="sr-only">Filter service</span><select value={serviceFilter} onChange={event => { setServiceFilter(event.target.value); setPage(1) }}><option value="ALL">All services</option><option value="RIDE">Ride</option><option value="FOOD">Food</option><option value="PARCEL">Parcel</option><option value="BLOOD">Blood donation</option></select><AdminIcon name="chevron" size={15}/></label><label><span className="sr-only">Filter status</span><select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1) }}><option value="ALL">All statuses</option>{['DRAFT','SCHEDULED','ACTIVE','PAUSED','INACTIVE','EXPIRED'].map(value => <option key={value} value={value}>{titleCase(value)}</option>)}</select><AdminIcon name="chevron" size={15}/></label><button className="promo-reset" type="button" onClick={() => { setQuery(''); setStatusFilter('ALL'); setServiceFilter('ALL'); setPage(1) }}>Reset filters</button></div>
 
         <div className="promo-table-wrap"><table className="promo-table"><thead><tr><th>Promotion / Coupon</th><th>Type</th><th>Service</th><th>Offer</th><th>Validity</th><th>Usage</th><th>Status</th><th>Actions</th></tr></thead><tbody>
@@ -345,7 +361,7 @@ export default function PromotionsPage() {
           <label>Total redemption limit<input name="totalUsageLimit" type="number" min="1" defaultValue={editor.source?.totalUsageLimit ?? ''}/></label>
           <label>Per customer limit<input name="perCustomerLimit" type="number" min="1" defaultValue={editor.source?.perCustomerLimit ?? 1}/></label>
         </> : <>
-          <label>Destination type<select name="targetType" value={bannerTarget} onChange={event => setBannerTarget(event.target.value)}><option value="NONE">No destination</option><option value="PROMOTION">Promotion details</option><option value="RESTAURANT">Food — restaurant menu</option><option value="RIDE">Ride service</option><option value="PARCEL">Parcel service</option><option value="BLOOD">Blood donation</option><option value="EXTERNAL">External URL</option></select></label>
+          <label>Destination type<select name="targetType" value={bannerTarget} onChange={event => chooseBannerTarget(event.target.value)}><option value="NONE">No destination</option><option value="PROMOTION">Promotion details</option><option value="RESTAURANT">Food — restaurant menu</option><option value="RIDE">Ride service</option><option value="PARCEL">Parcel service</option><option value="BLOOD">Blood donation</option><option value="EXTERNAL">External URL</option></select></label>
           {bannerTarget === 'RESTAURANT' ? <label>Restaurant<select name="targetId" required defaultValue={editor.source?.targetId || ''} disabled={restaurantLoad.loading}><option value="">Select a restaurant</option>{restaurantOptions.map(restaurant => <option key={restaurant.id || restaurant.slug} value={restaurant.slug}>{restaurant.name}</option>)}</select>{restaurantLoad.error && <small role="alert">{restaurantLoad.error}</small>}</label>
             : bannerTarget === 'PROMOTION' ? <label>Destination ID<input name="targetId" required defaultValue={editor.source?.targetId || ''} placeholder="Promotion ID"/></label> : null}
           {bannerTarget === 'EXTERNAL' && <label className="full">External URL<input name="targetUrl" type="url" required defaultValue={editor.source?.targetUrl || ''} placeholder="https://example.com/offer"/></label>}
