@@ -1,0 +1,34 @@
+[
+  [
+    "How can I track my order?",
+    "Open Orders, choose an ongoing food order, and select Track. The map shows the rider when a recent location is available."
+  ],
+  [
+    "How can I cancel my order?",
+    "Open the order or booking details and use Cancel if it is available. Availability depends on the service and its current status. Contact support with the reference if you need help."
+  ],
+  [
+    "What is the refund policy?",
+    "Refund eligibility depends on the service, payment method and booking status. Contact support with your order reference for a review."
+  ],
+  [
+    "How can I contact the rider?",
+    "Once a rider is assigned, open the order details or tracking page. Use Call or Chat when those options are available."
+  ],
+  [
+    "How do I use a coupon?",
+    "Enter an available coupon in the relevant booking or checkout screen. Eligibility depends on the service, dates and minimum order requirements shown."
+  ],
+  [
+    "How do I request blood?",
+    "Open Blood Donation and choose Request Blood. Enter the blood group, hospital location, units and required time, then submit the request."
+  ],
+  [
+    "How do I become a donor?",
+    "Open Donor Profile, enter your blood group and area, and turn on Available to donate. Save your profile. Medical eligibility must be confirmed by a qualified professional."
+  ],
+  [
+    "How do I contact Dorkar support?",
+    "Open Help & Support and submit a ticket with the service, reference number and a description. You can view ticket status in My tickets when signed in."
+  ]
+]

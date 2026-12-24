@@ -31,7 +31,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') || '')
   const [joinedRange, setJoinedRange] = useState('all')
   const [page, setPage] = useState(1)
   const [selectedUser, setSelectedUser] = useState(null)

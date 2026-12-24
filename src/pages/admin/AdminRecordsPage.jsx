@@ -44,7 +44,7 @@ export default function AdminRecordsPage({ title, description, source, serviceTy
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') || '')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [availabilityFilter, setAvailabilityFilter] = useState('ALL')
   const [page, setPage] = useState(1)
@@ -194,7 +194,7 @@ export default function AdminRecordsPage({ title, description, source, serviceTy
       </section>
 
       <section className="admin-records-panel">
-        <div className="admin-records-panel-head"><div><h2>{singular} activity</h2><p>Review live records and apply supported status updates.</p></div><span className="admin-records-live">Connected to backend</span></div>
+        <div className="admin-records-panel-head"><div><h2>{singular} activity</h2><p>Review live records and apply supported status updates.</p></div>{source === 'tickets' ? <button className="admin-records-reset" type="button" disabled={loading} onClick={() => loadRecords()}><AdminIcon name="refresh" size={15}/>Refresh tickets</button> : <span className="admin-records-live">Connected to backend</span>}</div>
         <div className={`admin-records-toolbar${showPartnerAvailability ? ' has-availability' : ''}`}><label className="admin-records-search"><AdminIcon name="search" size={17}/><input value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder={`Search ${singular.toLowerCase()}…`} aria-label={`Search ${singular}`}/></label><label className="admin-records-status"><span className="sr-only">Filter application status</span><select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1) }}><option value="ALL">All application statuses</option>{config.statuses.map(status => <option value={status} key={status}>{statusText(status)}</option>)}</select><AdminIcon name="chevron" size={15}/></label>{showPartnerAvailability && <label className="admin-records-status"><span className="sr-only">Filter rider availability</span><select value={availabilityFilter} onChange={event => { setAvailabilityFilter(event.target.value); setPage(1) }}><option value="ALL">All availability</option><option value="ACTIVE">Online</option><option value="OFFLINE">Offline</option><option value="PENDING">Not approved</option><option value="DISABLED">Disabled</option></select><AdminIcon name="chevron" size={15}/></label>}<button className="admin-records-reset" type="button" onClick={() => { setQuery(''); setStatusFilter('ALL'); setAvailabilityFilter('ALL'); setPage(1) }}><AdminIcon name="close" size={15}/>Reset</button></div>
 
         <div className="admin-records-table-scroll"><table className="admin-records-table"><thead><tr>{source === 'partners' ? <><th>Name</th><th>Partner type</th><th>Phone</th><th>Location</th><th>Applied</th>{showPartnerAvailability && <th>Availability</th>}<th>{showPartnerAvailability ? 'Application status' : 'Status'}</th><th>Actions</th></> : source === 'tickets' ? <><th>Ticket</th><th>Customer</th><th>Contact</th><th>Received</th><th>Status</th><th>Actions</th></> : <><th>Ride ID</th><th>Service</th><th>Customer ID</th><th>Amount</th><th>Requested</th><th>Status</th><th>Actions</th></>}</tr></thead><tbody>

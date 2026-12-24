@@ -1,6 +1,62 @@
 import { useEffect, useRef, useState } from 'react'
 import { readAuthSession, signOut } from '../../auth/session'
 import { adminRoleLabel, canAccessAdminPath } from '../../auth/adminRoles'
+import { getAdminUsers, getAdminRequests } from '../../services/adminApi'
+import './AdminSearch.css'
+
+function AdminSearch({ token }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [state, setState] = useState({ loading: false, results: [], error: '' })
+  const controller = useRef(null)
+  const wrapper = useRef(null)
+  const input = useRef(null)
+  useEffect(() => {
+    const close = event => { if (!wrapper.current?.contains(event.target)) setOpen(false) }
+    document.addEventListener('pointerdown', close)
+    return () => { document.removeEventListener('pointerdown', close); controller.current?.abort() }
+  }, [])
+  const search = async event => {
+    event.preventDefault()
+    const term = query.trim()
+    if (!term) return
+    controller.current?.abort()
+    const current = new AbortController()
+    controller.current = current
+    setOpen(true)
+    setState({ loading: true, results: [], error: '' })
+    const [users, requests] = await Promise.allSettled([
+      getAdminUsers(token, current.signal), getAdminRequests(token, current.signal),
+    ])
+    if (current.signal.aborted) return
+    const lower = term.toLowerCase()
+    const normalizePhone = value => String(value || '').replace(/\D/g, '').replace(/^880(?=1)/, '0')
+    const digits = normalizePhone(term)
+    const phoneSearch = /^[+\d\s()-]+$/.test(term) && digits.length >= 4
+    const orderId = term.replace(/^#/, '').replace(/^(?:DRK|FD|RD)[- ]?/i, '')
+    const results = []
+    if (users.status === 'fulfilled') for (const user of Array.isArray(users.value) ? users.value : []) {
+      if ([user.name, user.email, user.phone].some(value => String(value || '').toLowerCase().includes(lower)) ||
+          (phoneSearch && normalizePhone(user.phone).includes(digits))) {
+        results.push({ key: 'user-' + user.id, title: user.name || 'Customer', subtitle: [user.phone, user.email].filter(Boolean).join(' · '), href: '/admin/users?q=' + encodeURIComponent(user.phone || user.email || user.name) })
+      }
+    }
+    if (requests.status === 'fulfilled' && /^\d+$/.test(orderId)) for (const request of Array.isArray(requests.value) ? requests.value : []) {
+      if (String(request.id) === orderId) results.push({ key: 'request-' + request.id, title: (request.serviceType || 'Order').replaceAll('_', ' ') + ' #' + request.id, subtitle: request.status, href: '/admin/orders?q=' + encodeURIComponent(request.id) })
+    }
+    setState({ loading: false, results: results.slice(0, 20), error: users.status === 'rejected' || requests.status === 'rejected' ? 'Some search results could not be loaded. Try again.' : '' })
+  }
+  return <div className="admin-global-search" ref={wrapper} onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
+    <form className="admin-layout-search" onSubmit={search}><button type="submit" aria-label="Search" onClick={event => { if (!query.trim()) { event.preventDefault(); input.current?.focus() } }}><AdminIcon name="search" size={17}/></button><input ref={input} aria-label="Search users or order ID" placeholder="Phone, email or order ID" value={query} onChange={event => { setQuery(event.target.value); setOpen(false); controller.current?.abort() }}/></form>
+    {open && <div className="admin-global-results" role="region" aria-label="Search results">
+      {state.loading ? <p>Searching…</p> : <>
+        {state.error && <p role="alert">{state.error}</p>}
+        {!state.results.length && !state.error && <p>No matching users or orders.</p>}
+        {state.results.map(result => <a key={result.key} href={result.href}><b>{result.title}</b><small>{result.subtitle}</small></a>)}
+      </>}
+    </div>}
+  </div>
+}
 
 export const adminMenuGroups = [
   { title: 'Platform management', items: [['users', 'Users & Customers'], ['drivers', 'Drivers & Delivery'], ['rides', 'Ride Management'], ['food', 'Restaurant Management'], ['parcels', 'Parcel Management'], ['blood', 'Blood Donation']] },
@@ -79,7 +135,7 @@ export default function AdminLayout({ title, description, children }) {
       <div className="admin-topbar-brand"><Brand/><span className="admin-panel-badge">Admin Panel</span></div>
       <nav className="admin-top-links" aria-label="Service shortcuts"><a href="/">Home</a><a href="/ride">Ride</a><a href="/food">Food</a><a href="/parcel">Parcel</a><a href="/blood">Blood Donation</a></nav>
       <div className="admin-top-actions">
-        <a className="admin-layout-search" href="/admin/users"><AdminIcon name="search" size={17}/><span>Search users, orders, rides...</span></a>
+        <AdminSearch token={session?.accessToken}/>
         <button className="admin-icon-button has-dot" type="button" aria-label="Notifications" onClick={() => window.location.assign('/admin/support')}><AdminIcon name="bell"/></button>
         <div className="admin-popover-wrap" ref={profileMenuRef}>
           <button className="admin-profile-button" type="button" onClick={() => setProfileOpen(!profileOpen)} aria-expanded={profileOpen}><span className="admin-avatar">{profileImage?<img src={profileImage} alt=""/>:initials}</span><span className="admin-profile-copy"><b>{name}</b><small>{adminRoleLabel(role)}</small></span></button>

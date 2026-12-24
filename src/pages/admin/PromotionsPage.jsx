@@ -182,6 +182,19 @@ export default function PromotionsPage() {
       return
     }
     const status = fields.get('status')
+    if (kind !== 'banner') {
+      const discount = Number(fields.get('discountValue'))
+      if (!Number.isFinite(discount) || discount <= 0 || (fields.get('discountType') === 'PERCENTAGE' && discount > 100)) {
+        setSaveResult({ success: false, title: 'Check discount value', message: 'Enter a positive discount. Percentage discounts cannot exceed 100%.' })
+        return
+      }
+    }
+    const start = fields.get('startAt') ? new Date(fields.get('startAt')) : null
+    const end = fields.get('endAt') ? new Date(fields.get('endAt')) : null
+    if ((start && Number.isNaN(start.getTime())) || (end && Number.isNaN(end.getTime())) || (start && end && end <= start)) {
+      setSaveResult({ success: false, title: 'Check publication dates', message: 'Enter valid dates with the end time after the start time.' })
+      return
+    }
     const body = {
       name: String(fields.get('name') || '').trim(),
       title: String(fields.get('name') || '').trim(),
@@ -191,8 +204,8 @@ export default function PromotionsPage() {
       minOrderAmount: fields.get('minOrderAmount') ? Number(fields.get('minOrderAmount')) : null,
       maxDiscountAmount: fields.get('maxDiscountAmount') ? Number(fields.get('maxDiscountAmount')) : null,
       serviceType: fields.get('serviceType'),
-      startAt: fields.get('startAt') ? new Date(fields.get('startAt')).toISOString() : null,
-      endAt: fields.get('endAt') ? new Date(fields.get('endAt')).toISOString() : null,
+      startAt: start?.toISOString() || null,
+      endAt: end?.toISOString() || null,
       totalUsageLimit: fields.get('totalUsageLimit') ? Number(fields.get('totalUsageLimit')) : null,
       perCustomerLimit: fields.get('perCustomerLimit') ? Number(fields.get('perCustomerLimit')) : null,
       status,

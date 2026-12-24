@@ -1,0 +1,11 @@
+.support-desk{display:grid;gap:18px;margin:24px 0}
+.support-desk-card{background:#fff;border:1px solid #ece6eb;border-radius:18px;padding:22px}
+.support-desk-card h2{margin:0 0 14px}
+.support-desk-card form{display:grid;gap:14px}
+.support-desk-card label{display:grid;gap:6px;font-size:14px;font-weight:700}
+.support-desk-card input,.support-desk-card select,.support-desk-card textarea{width:100%;box-sizing:border-box;border:1px solid #dedbe2;border-radius:10px;padding:11px;background:#fff;font:inherit;color:#242938}
+.support-desk-card button{cursor:pointer}
+.support-desk-card header{display:flex;align-items:center;justify-content:space-between}
+.support-desk-card article{padding:12px 0;border-top:1px solid #ece6eb;overflow-wrap:anywhere}
+.support-desk-card article span{margin-left:10px;color:#a71832}
+.support-desk-card .success{color:#13723d}.support-desk-card .failure{color:#b31c36}

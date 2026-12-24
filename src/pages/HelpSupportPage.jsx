@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import SupportDesk from '../components/support/SupportDesk'
+import questions from '../data/supportFaq.json'
 import rideArtwork from '../assets/ride-shareing.png'
 import foodArtwork from '../assets/food-delivery.png'
 import parcelArtwork from '../assets/percel-delevary.png'
@@ -11,15 +13,6 @@ const topics = [
   [foodArtwork, 'Food orders', 'Restaurants, menu details, or an order.', '/orders/history'],
   [parcelArtwork, 'Parcel delivery', 'Sending, receiving, or tracking a parcel.', '/parcel/tracking'],
   [bloodArtwork, 'Blood donation', 'Donor search and donation requests.', '/blood/donors'],
-]
-
-const questions = [
-  ['How do I get help with a booking?', 'Open the relevant service page or your history page to find the booking details. You can also send our team a message using the form on this page.'],
-  ['How do I cancel a ride or order?', 'Cancellation availability and any applicable fees depend on the service and booking status. Open your booking details to review the available options.'],
-  ['How do refunds work?', 'Refund eligibility, timing, and payment method depend on the relevant service policy and payment provider. Review the policy shown for your booking or send our team a support request.'],
-  ['Where can I check a ride, food order, or parcel?', 'Use Ride History or Order History for completed activity. Active ride, order, and parcel tracking pages are available from the related service flow.'],
-  ['How can I update my account information?', 'Visit your Profile from the account menu to review your personal details. Sign in first if you are not already logged in.'],
-  ['How do I find a blood donor?', 'Open Blood Donation and search by blood group and area. If you need donors for a patient, use the donation request form to share the details.'],
 ]
 
 export default function HelpSupportPage() {
@@ -44,6 +37,7 @@ export default function HelpSupportPage() {
       {searchTerm && filteredTopics.length === 0 && <p className="support-empty-search">No service matches that search. Try another phrase or contact Dorkar Support below.</p>}
     </section>
 
+    <SupportDesk/>
     <section className="company-section support-faq" id="support-faq">
         <div className="company-section-heading"><span className="eyebrow">QUICK ANSWERS</span><h2>Frequently asked questions</h2></div>
         <div className="support-faq-list">{filteredQuestions.map(([question, answer]) => <details className="support-faq-item" key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}{searchTerm && filteredQuestions.length === 0 && <p className="support-empty-search">No answers found. Send us a support request and include your question.</p>}</div>
