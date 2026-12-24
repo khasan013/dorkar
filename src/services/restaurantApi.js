@@ -49,3 +49,7 @@ export async function getPublicRestaurant(slug, signal) {
   }
   return result?.data ?? result
 }
+
+export function getPickupOptions(slug, signal) {
+  return fetchRestaurants(`/api/v1/food/restaurants/${encodeURIComponent(slug)}/pickup-options`, signal)
+}

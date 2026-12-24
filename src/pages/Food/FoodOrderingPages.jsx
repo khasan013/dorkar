@@ -3,7 +3,7 @@ import { redirectToLogin, readAuthSession, signOut } from '../../auth/session'
 import CustomerLocationPicker from '../../components/CustomerLocationPicker'
 import { getMyProfile } from '../../services/profileApi'
 import { checkoutFoodCart, clearFoodCart, getFoodCart, getFoodCheckoutCoupons, getFoodCheckoutPaymentMethods, quoteFoodCart, updateFoodCart } from '../../services/foodOrderApi'
-import { getPublicRestaurant } from '../../services/restaurantApi'
+import { getPublicRestaurant, getPickupOptions } from '../../services/restaurantApi'
 import './FoodOrderingPages.css'
 
 const LOCAL_CART_KEY = 'dorkar-food-cart'
@@ -123,8 +123,8 @@ function useFoodCart() {
     const sources = new Set(base.items.map(row => row.restaurantId || base.restaurantId))
     if (sources.size && !sources.has(restaurant.slug)) {
       if (sources.size >= 2) return setError('You can order from up to two restaurants. Remove one from your cart first.')
-      if (!token) return setError('Sign in to check the road distance before adding a second restaurant.')
-      if (!window.confirm('Add a second pickup? Restaurants must be within 100 m by road. Delivery costs 50% more unless the second restaurant declines.')) return
+      if (!token) return setError('Sign in to check the distance before adding a second restaurant.')
+      if (!window.confirm('Add a second pickup? Restaurants must be within 100 m of each other. Delivery costs 50% more unless the second restaurant declines.')) return
     }
     const existing = base.items.find(row => row.slug === item.slug && (row.restaurantId || base.restaurantId) === restaurant.slug)
     const items = existing
@@ -182,6 +182,27 @@ export function FoodDetailsOrderPage() {
   </section>
 }
 
+function PickupOptions({ slug }) {
+  const [options, setOptions] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    getPickupOptions(slug, controller.signal).then(setOptions).catch(reason => {
+      if (!controller.signal.aborted) setError(reason.message)
+    })
+    return () => controller.abort()
+  }, [slug])
+  return <section className="food-pickup-options">
+    <strong>Add a second restaurant within 100 m (+50% delivery)</strong>
+    {error ? <p role="alert">{error}</p> : !options ? <p>Finding nearby restaurants…</p>
+      : !options.length ? <p>No other restaurants are open within 100 m.</p>
+      : options.map(option => <a key={option.slug} className="food-back-link"
+          href={`/food/details?restaurant=${encodeURIComponent(option.slug)}`}>
+          {option.name} · {Math.round(option.distanceMeters)} m →
+        </a>)}
+  </section>
+}
+
 export function FoodCartOrderPage() {
   const state = useFoodCart()
   const { cart } = state
@@ -192,7 +213,7 @@ export function FoodCartOrderPage() {
     {state.loading ? <div className="food-order-empty">Loading your saved cart…</div> : !cart?.items?.length ? <div className="food-order-empty"><b>Your cart is empty</b><p>Choose a restaurant and add dishes to get started.</p><a className="button primary" href="/food/restaurants">Browse restaurants</a></div> : <>
       <div className="food-cart-lines">{cart.items.map(item => <article className="food-cart-line" key={JSON.stringify([item.restaurantId, item.slug])}><div className="food-order-item-photo">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : <span>🍽</span>}</div><div className="food-order-item-copy"><b>{item.name}</b><p>{item.restaurantName}</p>{item.description && <p>{item.description}</p>}<strong>৳ {Number(item.price || 0).toLocaleString('en-BD')}</strong></div><FoodQuantity quantity={item.quantity} onMinus={() => state.changeQuantity(item, -1)} onPlus={() => state.changeQuantity(item, 1)}/></article>)}</div>
       {new Set(cart.items.map(item => item.restaurantId || cart.restaurantId)).size === 1
-        ? <a className="food-back-link" href="/food/restaurants">+ Add a second restaurant within 100 m by road (+50% delivery)</a>
+        ? <PickupOptions key={cart.restaurantId} slug={cart.restaurantId}/>
         : <p>One rider will collect both orders. The delivery estimate includes the 50% second pickup fee.</p>}
       <div className="food-order-summary"><div><span>Subtotal</span><b>৳ {subtotal.toLocaleString('en-BD')}</b></div><div><span>Delivery fee estimate</span><b>৳ {delivery.toLocaleString('en-BD')}</b></div><div className="food-total"><span>Estimated total</span><b>৳ {(subtotal + delivery).toLocaleString('en-BD')}</b></div><small>The server recalculates prices, availability, and delivery fee before placing the order.</small></div>
       <ErrorNotice>{state.error}</ErrorNotice>

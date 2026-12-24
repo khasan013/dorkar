@@ -145,3 +145,6 @@
   body:has(.food-checkout-page) .site-footer{display:block}
   body:has(.food-checkout-page) .app-main{height:auto;overflow:visible}
 }
+
+.food-pickup-options { display: grid; gap: 8px; margin: 16px 0; font-size: 14px; }
+.food-pickup-options .food-back-link { margin: 0; padding: 12px; background: #fff4f6; border-radius: 10px; }
