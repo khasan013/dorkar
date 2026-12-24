@@ -48,7 +48,9 @@ function EmptyPanel({ icon, title, message }) {
   return <div className="rider-empty"><span><Icon name={icon} size={22}/></span><b>{title}</b><p>{message}</p></div>
 }
 
-function WorkCard({ row, kind }) {
+function WorkCard({ row, kind, onPickup }) {
+  const [confirming, setConfirming] = useState(false)
+  const next = row.pickups?.find(stop => stop.restaurantId === row.nextPickupId)
   const status = String(row.assignmentStatus || row.status || 'REQUESTED').toUpperCase()
   const assigned = Boolean(row.assignmentStatus)
   const parcel = kind === 'PARCEL'
@@ -59,6 +61,15 @@ function WorkCard({ row, kind }) {
   return <article className={`rider-work-card ${assigned ? 'is-assigned' : 'is-offer'}`}>
     <div className="rider-work-top"><span className={`rider-service-mark ${kind.toLowerCase()}`}><Icon name={ride ? 'distance' : parcel ? 'parcel' : 'bag'} size={19}/></span><div className="rider-work-title"><b>{title}</b><small>{row.reference || `Request #${row.id}`} · {dateText(row.createdAt)}</small></div><span className={`rider-work-status ${assigned ? 'assigned' : ''}`}>{assigned ? status.replaceAll('_', ' ') : 'Offer'}</span></div>
     <div className="rider-work-route"><div><i className="pickup-dot"/><span><small>{ride ? 'Pickup' : parcel ? 'Collect parcel from' : 'Restaurant pickup'}</small><b>{subtitle || 'Address not provided'}</b></span></div><div><i className="destination-dot"/><span><small>{ride ? 'Drop-off' : parcel ? 'Recipient' : 'Customer delivery'}</small><b>{destination || 'Address not provided'}</b></span></div></div>
+    {row.pickups?.filter(stop => stop.status !== 'CANCELLED').map((stop, index) =>
+      <p key={stop.restaurantId} className="rider-work-items">Pickup {index + 1} · {stop.restaurantName} · {stop.pickedUpAt ? 'Confirmed' : stop.readyAt ? 'Ready' : 'Preparing'}</p>)}
+    {assigned && status === 'ACCEPTED' && next && <button type="button" className="rider-confirm-stop"
+      disabled={confirming || !next.readyAt} onClick={async () => {
+        if (!window.confirm(`Confirm you collected the food from ${next.restaurantName}?`)) return
+        setConfirming(true)
+        try { await onPickup(row) } finally { setConfirming(false) }
+      }}>{confirming ? 'Confirming…' : next.readyAt ? `Confirm pickup · ${next.restaurantName}` : `Waiting for ${next.restaurantName}`}</button>}
+    {row.extraDeliveryFee > 0 && <p className="rider-work-items">Includes {money(row.extraDeliveryFee)} extra for the second pickup</p>}
     {kind === 'FOOD' && row.items?.length > 0 && <p className="rider-work-items">{row.items.map(item => `${item.quantity || 1} × ${item.name || 'Item'}`).join(' · ')}</p>}
     {assigned && parcel && row.recipientPhone && <div className="rider-work-bottom"><span className="rider-work-amount">Recipient contact</span><span>{row.recipientPhone}</span></div>}
     <div className="rider-work-bottom"><span className="rider-work-amount">Rider earning · {money(row.estimatedRiderEarning ?? row.rideEarning ?? row.riderEarning)}</span><span className={`rider-work-status ${assigned ? 'assigned' : ''}`}>{assigned ? status.replaceAll('_', ' ') : 'History record'}</span></div>
@@ -83,6 +94,14 @@ export default function RiderDashboardPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const polling = useRef(false)
+  const confirmPickup = async row => {
+    try {
+      const updated = await riderApi(token, `/api/v1/rider/orders/${row.id}/progress`, 'PATCH',
+        { status: 'PICKED_UP', restaurantId: row.nextPickupId })
+      setOrders(current => current.map(item => item.id === row.id ? updated : item))
+      setError('')
+    } catch (failure) { setError(failure.message) }
+  }
   const pathSection = window.location.pathname.split('/')[2] || 'dashboard'
   const section = sections.some(([key]) => key === pathSection) ? pathSection : 'dashboard'
   const current = sections.find(([key]) => key === section)
@@ -153,13 +172,13 @@ export default function RiderDashboardPage() {
       {error && <div className="rider-alert error" role="alert">{error}<button type="button" onClick={() => refresh()}>Retry</button></div>}
 
       {section === 'dashboard' && <>
-        <section className="rider-live-banner"><span className={`rider-live-dot ${online ? 'online' : ''}`}/><div><b>{online ? 'Online in the Rider app' : 'Offline in the Rider app'}</b><p>This website is read-only. View your activity here; manage availability and active work in the Dorkar Rider Android app.</p></div></section>
+        <section className="rider-live-banner"><span className={`rider-live-dot ${online ? 'online' : ''}`}/><div><b>{online ? 'Online in the Rider app' : 'Offline in the Rider app'}</b><p>Confirm combined food pickups here. Manage availability and navigation in the Rider Android app.</p></div></section>
         <section className="rider-metrics" aria-label="Rider performance summary">{metrics.map(metric => <article className={`rider-metric ${metric.color}`} key={metric.label}><span className="rider-metric-icon"><Icon name={metric.icon} size={22}/></span><div><small>{metric.label}</small><b>{metric.value}</b><span>{metric.note}</span></div></article>)}</section>
-        <section className="rider-panel rider-active-panel"><header><div><h2>Recent {workLabel}</h2><p>Read-only history from your rider account.</p></div><span className="rider-count-chip active">{orders.length} records</span></header>{orders.length ? <div className="rider-work-list">{orders.slice(0, 8).map(row => <WorkCard key={row.id} row={row} kind={row.serviceType === 'PARCEL' ? 'PARCEL' : type}/>)}</div> : <EmptyPanel icon="clock" title="No work history yet" message="Your completed and assigned work will appear here when available."/>}</section>
-        <p className="rider-data-note">Request acceptance, location sharing, pickup, ride progress, and delivery confirmation are available only in the Dorkar Rider Android app.</p>
+        <section className="rider-panel rider-active-panel"><header><div><h2>Recent {workLabel}</h2><p>Your current assignments and past work.</p></div><span className="rider-count-chip active">{orders.length} records</span></header>{orders.length ? <div className="rider-work-list">{orders.slice(0, 8).map(row => <WorkCard onPickup={confirmPickup} key={row.id} row={row} kind={row.serviceType === 'PARCEL' ? 'PARCEL' : type}/>)}</div> : <EmptyPanel icon="clock" title="No work history yet" message="Your completed and assigned work will appear here when available."/>}</section>
+        <p className="rider-data-note">Request acceptance, location sharing, ride progress, and delivery confirmation are available only in the Dorkar Rider Android app.</p>
       </>}
 
-      {section === 'deliveries' && <section className="rider-panel rider-section-panel"><header><div><h2>My {workLabel}</h2><p>Read-only history from the rider API.</p></div><button type="button" onClick={() => refresh()} disabled={loading}>Refresh</button></header>{loading ? <EmptyPanel icon="clock" title="Loading your work…" message="Syncing with Dorkar."/> : orders.length ? <div className="rider-work-list">{orders.map(row => <WorkCard key={row.id} row={row} kind={row.serviceType === 'PARCEL' ? 'PARCEL' : type}/>)}</div> : <EmptyPanel icon="bag" title={`No ${workLabel.toLowerCase()} yet`} message="Assigned and completed work will appear here."/>}</section>}
+      {section === 'deliveries' && <section className="rider-panel rider-section-panel"><header><div><h2>My {workLabel}</h2><p>Assigned and completed work.</p></div><button type="button" onClick={() => refresh()} disabled={loading}>Refresh</button></header>{loading ? <EmptyPanel icon="clock" title="Loading your work…" message="Syncing with Dorkar."/> : orders.length ? <div className="rider-work-list">{orders.map(row => <WorkCard onPickup={confirmPickup} key={row.id} row={row} kind={row.serviceType === 'PARCEL' ? 'PARCEL' : type}/>)}</div> : <EmptyPanel icon="bag" title={`No ${workLabel.toLowerCase()} yet`} message="Assigned and completed work will appear here."/>}</section>}
       {section === 'earnings' && <section className="rider-panel rider-section-panel"><span className="rider-section-icon"><Icon name="wallet" size={25}/></span><h2>Earnings</h2><p>Rider earnings are read from the same dashboard API used by the Android app.</p><div className="rider-earnings-summary"><span>Today’s earnings</span><b>{money(dashboard?.earnings)}</b><small>{dashboard?.earningsAvailable ? 'Current rider earnings' : 'Earnings reporting has not been connected on the backend yet.'}</small></div><div className="rider-earnings-summary"><span>Completed today</span><b>{dashboard?.completedToday ?? 0}</b><small>{workLabel}</small></div></section>}
       {section === 'performance' && <section className="rider-panel rider-section-panel"><span className="rider-section-icon"><Icon name="chart" size={25}/></span><h2>Performance</h2><p>Live work metrics returned by the rider dashboard API.</p><div className="rider-performance-grid"><div><small>Completed today</small><b>{dashboard?.completedToday ?? 0}</b></div><div><small>Online time today</small><b>{metrics[3].value}</b></div><div><small>Rating</small><b>{dashboard?.rating ?? '—'}</b></div><div><small>Completed history</small><b>{completedOrders.length}</b></div></div></section>}
       <footer className="rider-footer">© {new Date().getFullYear()} Dorkar · {serviceName(type)} workspace</footer>

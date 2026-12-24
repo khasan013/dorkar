@@ -28,6 +28,8 @@ function cartFromServer(remote) {
     restaurantName: remote.restaurantName,
     items: remote.items.map(item => ({
       slug: item.slug || item.itemId,
+      restaurantId: item.restaurantId || remote.restaurantId,
+      restaurantName: item.restaurantName || remote.restaurantName,
       name: item.name,
       imageUrl: item.imageUrl || '',
       quantity: Number(item.quantity || 1),
@@ -52,6 +54,12 @@ function useFoodCart() {
   const requestQueue = useRef(Promise.resolve())
 
   const apply = useCallback(async nextCart => {
+    const previous = cartRef.current
+    if (nextCart) {
+      const sources = new Map(nextCart.items.map(item => [item.restaurantId || nextCart.restaurantId, item.restaurantName || nextCart.restaurantName]))
+      const restaurantId = sources.has(nextCart.restaurantId) ? nextCart.restaurantId : sources.keys().next().value
+      nextCart = { ...nextCart, restaurantId, restaurantName: [...sources.values()].join(' + ') }
+    }
     cartRef.current = nextCart
     setCart(nextCart)
     saveLocalCart(nextCart)
@@ -61,12 +69,23 @@ function useFoodCart() {
     requestQueue.current = requestQueue.current.catch(() => {}).then(() => nextCart?.items?.length
       ? updateFoodCart({
           restaurantId: nextCart.restaurantId,
-          items: nextCart.items.map(item => ({ itemId: item.slug, quantity: item.quantity })),
+          items: nextCart.items.map(item => ({ restaurantId: item.restaurantId, itemId: item.slug, quantity: item.quantity })),
         }, token)
       : clearFoodCart(token))
-    try { await requestQueue.current }
-    catch (reason) { setError(reason.message || 'Your cart could not be synced with the server.') }
-    finally { setSaving(false) }
+    try {
+      const saved = await requestQueue.current
+      if (cartRef.current === nextCart && saved?.items?.length) {
+        const normalized = cartFromServer(saved)
+        cartRef.current = normalized
+        setCart(normalized)
+        saveLocalCart(normalized)
+      }
+    } catch (reason) {
+      cartRef.current = previous
+      setCart(previous)
+      saveLocalCart(previous)
+      setError(reason.message || 'Your cart could not be synced with the server.')
+    } finally { setSaving(false) }
   }, [token])
 
   useEffect(() => {
@@ -80,7 +99,7 @@ function useFoodCart() {
         cartRef.current = serverCart; setCart(serverCart); saveLocalCart(serverCart)
       } else if (cartRef.current?.items?.length) {
         const local = cartRef.current
-        const synced = await updateFoodCart({ restaurantId: local.restaurantId, items: local.items.map(item => ({ itemId: item.slug, quantity: item.quantity })) }, token)
+        const synced = await updateFoodCart({ restaurantId: local.restaurantId, items: local.items.map(item => ({ restaurantId: item.restaurantId, itemId: item.slug, quantity: item.quantity })) }, token)
         const normalized = cartFromServer(synced) || local
         cartRef.current = normalized; setCart(normalized); saveLocalCart(normalized)
       }
@@ -90,22 +109,28 @@ function useFoodCart() {
     return () => controller.abort()
   }, [token])
 
-  const changeQuantity = async (slug, delta) => {
+  const changeQuantity = async (selected, delta) => {
+    if (saving) return
     const current = cartRef.current
     if (!current) return
-    const items = current.items.map(item => item.slug === slug ? { ...item, quantity: item.quantity + delta } : item).filter(item => item.quantity > 0)
+    const items = current.items.map(item => item === selected ? { ...item, quantity: item.quantity + delta } : item).filter(item => item.quantity > 0)
     await apply(items.length ? { ...current, items } : null)
   }
 
   const addItem = async (restaurant, item) => {
     const current = cartRef.current
-    if (current && current.restaurantId !== restaurant.slug && !window.confirm(`Your cart has items from ${current.restaurantName}. Clear it and add from ${restaurant.name}?`)) return
-    const base = current?.restaurantId === restaurant.slug ? current : { restaurantId: restaurant.slug, restaurantName: restaurant.name, items: [] }
-    const existing = base.items.find(row => row.slug === item.slug)
+    const base = current || { restaurantId: restaurant.slug, restaurantName: restaurant.name, items: [] }
+    const sources = new Set(base.items.map(row => row.restaurantId || base.restaurantId))
+    if (sources.size && !sources.has(restaurant.slug)) {
+      if (sources.size >= 2) return setError('You can order from up to two restaurants. Remove one from your cart first.')
+      if (!token) return setError('Sign in to check the road distance before adding a second restaurant.')
+      if (!window.confirm('Add a second pickup? Restaurants must be within 100 m by road. Delivery costs 50% more unless the second restaurant declines.')) return
+    }
+    const existing = base.items.find(row => row.slug === item.slug && (row.restaurantId || base.restaurantId) === restaurant.slug)
     const items = existing
-      ? base.items.map(row => row.slug === item.slug ? { ...row, quantity: row.quantity + 1 } : row)
-      : [...base.items, { slug: item.slug, name: item.name, description: item.description, category: item.category, imageUrl: item.imageUrl, price: Number(item.price || 0), quantity: 1 }]
-    await apply({ ...base, restaurantName: restaurant.name, items })
+      ? base.items.map(row => row === existing ? { ...row, quantity: row.quantity + 1 } : row)
+      : [...base.items, { restaurantId: restaurant.slug, restaurantName: restaurant.name, slug: item.slug, name: item.name, description: item.description, category: item.category, imageUrl: item.imageUrl, price: Number(item.price || 0), quantity: 1 }]
+    await apply({ ...base, items })
   }
 
   const clear = () => apply(null)
@@ -153,7 +178,7 @@ export function FoodDetailsOrderPage() {
     <div className="food-menu-heading"><div><h2>Menu</h2><p>Prices are confirmed again by the server at checkout.</p></div><span>{menu.length} available {menu.length === 1 ? 'item' : 'items'}</span></div>
     {menu.length ? <div className="food-order-menu">{menu.map(item => <article className="food-order-item" key={item.slug}><div className="food-order-item-photo">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : <span>🍽</span>}</div><div className="food-order-item-copy"><b>{item.name}</b><p>{item.description || item.category || 'Restaurant menu item'}</p><strong>৳ {Number(item.price || 0).toLocaleString('en-BD')}</strong></div><button className="food-add-button" type="button" disabled={cartState.loading || cartState.saving} onClick={() => cartState.addItem(restaurant, item)}>{cartState.loading ? 'Loading…' : 'Add'}</button></article>)}</div> : <div className="food-order-empty"><b>No items are available yet</b><p>This restaurant has not published menu items.</p></div>}
     <ErrorNotice>{cartState.error}</ErrorNotice>
-    {count > 0 && <a className="food-cart-bar" href="/cart"><span>{count} {count === 1 ? 'item' : 'items'} · {cartState.saving ? 'Saving…' : 'Cart updated'}</span><b>View cart →</b></a>}
+    {count > 0 && <a className="food-cart-bar" href={cartState.saving ? undefined : "/cart"}><span>{count} {count === 1 ? 'item' : 'items'} · {cartState.saving ? 'Saving…' : 'Cart updated'}</span><b>View cart →</b></a>}
   </section>
 }
 
@@ -165,7 +190,10 @@ export function FoodCartOrderPage() {
   return <section className="food-order-page">
     {pageHeading('Your cart', cart?.restaurantName ? `Order from ${cart.restaurantName}.` : 'Review your food items before checkout.')}
     {state.loading ? <div className="food-order-empty">Loading your saved cart…</div> : !cart?.items?.length ? <div className="food-order-empty"><b>Your cart is empty</b><p>Choose a restaurant and add dishes to get started.</p><a className="button primary" href="/food/restaurants">Browse restaurants</a></div> : <>
-      <div className="food-cart-lines">{cart.items.map(item => <article className="food-cart-line" key={item.slug}><div className="food-order-item-photo">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : <span>🍽</span>}</div><div className="food-order-item-copy"><b>{item.name}</b>{item.description && <p>{item.description}</p>}<strong>৳ {Number(item.price || 0).toLocaleString('en-BD')}</strong></div><FoodQuantity quantity={item.quantity} onMinus={() => state.changeQuantity(item.slug, -1)} onPlus={() => state.changeQuantity(item.slug, 1)}/></article>)}</div>
+      <div className="food-cart-lines">{cart.items.map(item => <article className="food-cart-line" key={JSON.stringify([item.restaurantId, item.slug])}><div className="food-order-item-photo">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : <span>🍽</span>}</div><div className="food-order-item-copy"><b>{item.name}</b><p>{item.restaurantName}</p>{item.description && <p>{item.description}</p>}<strong>৳ {Number(item.price || 0).toLocaleString('en-BD')}</strong></div><FoodQuantity quantity={item.quantity} onMinus={() => state.changeQuantity(item, -1)} onPlus={() => state.changeQuantity(item, 1)}/></article>)}</div>
+      {new Set(cart.items.map(item => item.restaurantId || cart.restaurantId)).size === 1
+        ? <a className="food-back-link" href="/food/restaurants">+ Add a second restaurant within 100 m by road (+50% delivery)</a>
+        : <p>One rider will collect both orders. The delivery estimate includes the 50% second pickup fee.</p>}
       <div className="food-order-summary"><div><span>Subtotal</span><b>৳ {subtotal.toLocaleString('en-BD')}</b></div><div><span>Delivery fee estimate</span><b>৳ {delivery.toLocaleString('en-BD')}</b></div><div className="food-total"><span>Estimated total</span><b>৳ {(subtotal + delivery).toLocaleString('en-BD')}</b></div><small>The server recalculates prices, availability, and delivery fee before placing the order.</small></div>
       <ErrorNotice>{state.error}</ErrorNotice>
       <div className="food-cart-actions"><button className="button outline" type="button" disabled={state.saving} onClick={state.clear}>Clear cart</button><a className={`button primary${state.saving ? ' is-disabled' : ''}`} href={state.saving ? undefined : '/checkout'}>Continue to checkout</a></div>
@@ -287,7 +315,7 @@ export function FoodCheckoutOrderPage() {
   }
   const currentQuoteKey = JSON.stringify({
     restaurantId: state.cart?.restaurantId,
-    items: (state.cart?.items || []).map(item => [item.slug, item.quantity]),
+    items: (state.cart?.items || []).map(item => [item.restaurantId, item.slug, item.quantity]),
     address: quotePayload.deliveryAddress, latitude: quotePayload.deliveryLatitude,
     longitude: quotePayload.deliveryLongitude, phone: quotePayload.contactPhone,
     payment: quotePayload.paymentMethod, note: quotePayload.note, coupon: quotePayload.couponCode,
@@ -340,7 +368,6 @@ export function FoodCheckoutOrderPage() {
         deliveryLatitude: location?.latitude ?? null,
         deliveryLongitude: location?.longitude ?? null,
       }, state.token)
-      await clearFoodCart(state.token).catch(() => {})
       saveLocalCart(null)
       state.cartRef.current = null
       setSuccess(order)
@@ -420,12 +447,12 @@ export function FoodCheckoutOrderPage() {
           <aside className="food-checkout-summary" aria-label="Order summary and total">
             <div className="food-checkout-summary-heading"><span><CheckoutIcon name="food"/></span><h2>Order Summary</h2></div>
             <div className="food-checkout-restaurant"><span className="food-checkout-restaurant-mark"><CheckoutIcon name="food"/></span><span><b>{state.cart.restaurantName}</b><small>{state.cart.items.length} {state.cart.items.length === 1 ? 'item' : 'items'} in your order</small></span><a href="/cart" aria-label="Edit cart">›</a></div>
-            <div className="food-checkout-lines">{state.cart.items.map(item => <div className="food-checkout-line" key={item.slug}><span className="food-checkout-thumb">{item.imageUrl ? <img src={item.imageUrl} alt={item.name}/> : <CheckoutIcon name="food"/>}</span><span className="food-checkout-line-copy"><b>{item.name}</b><span>{money(item.price)} each</span></span><b className="food-checkout-quantity">×{item.quantity}</b></div>)}</div>
+            <div className="food-checkout-lines">{state.cart.items.map(item => <div className="food-checkout-line" key={JSON.stringify([item.restaurantId, item.slug])}><span className="food-checkout-thumb">{item.imageUrl ? <img src={item.imageUrl} alt={item.name}/> : <CheckoutIcon name="food"/>}</span><span className="food-checkout-line-copy"><b>{item.name}</b><span>{item.restaurantName} · {money(item.price)} each</span></span><b className="food-checkout-quantity">×{item.quantity}</b></div>)}</div>
             <a className="food-checkout-edit-cart" href="/cart">Edit cart</a>
             <section className="food-checkout-price" aria-live="polite">
               <h3><CheckoutIcon name="orders"/>Price Details</h3>
               <div><span>Item total</span><b>{quote ? money(quote.itemTotal) : quoteLoading ? 'Calculating…' : 'Complete details for quote'}</b></div>
-              <div><span>Delivery fee</span><b>{quote ? money(quote.deliveryFee) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
+              <div><span>Delivery fee{quote?.extraDeliveryFee > 0 && <small> (includes {money(quote.extraDeliveryFee)} for pickup 2)</small>}</span><b>{quote ? money(quote.deliveryFee) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
               <div className="food-checkout-discount"><span>Discount{quote?.couponCode ? ` (${quote.couponCode})` : couponCode ? ` (${couponCode})` : ''}</span><b>{quote ? `−${money(quote.discount)}` : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
               <div className="food-checkout-grand"><span>Total Payable</span><b>{quote ? money(quote.total) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
               {quoteError && <div className="food-checkout-error" role="alert"><span>{/direction|routing/i.test(quoteError) ? 'The route service is temporarily unavailable, so we can’t confirm the delivery fee yet.' : quoteError}</span><button className="food-checkout-retry" type="button" onClick={() => setQuoteAttempt(attempt => attempt + 1)}>Retry quote</button></div>}

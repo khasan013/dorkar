@@ -131,3 +131,6 @@
   .rider-empty>b{font-size:11px}
   .rider-empty>p{font-size:10px}
 }
+
+.rider-confirm-stop { background: #d71934; color: white; border: 0; border-radius: 12px; min-height: 44px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.rider-confirm-stop:disabled { background: #f7edef; color: #814352; cursor: default; }

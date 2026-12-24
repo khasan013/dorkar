@@ -95,7 +95,10 @@ export default function OrderTrackingPage({ orderId: routeOrderId }) {
   }, [orderId, refresh])
 
   const details = tracking?.details && typeof tracking.details === 'object' ? tracking.details : {}
-  const restaurant = useMemo(() => point(details.restaurantLatitude, details.restaurantLongitude), [details.restaurantLatitude, details.restaurantLongitude])
+  const nextStop = details.pickups?.find(stop => !stop.pickedUpAt && stop.status !== 'CANCELLED')
+  const pickupLat = nextStop?.latitude ?? details.restaurantLatitude
+  const pickupLng = nextStop?.longitude ?? details.restaurantLongitude
+  const restaurant = useMemo(() => point(pickupLat, pickupLng), [pickupLat, pickupLng])
   const customer = useMemo(() => point(details.deliveryLatitude, details.deliveryLongitude), [details.deliveryLatitude, details.deliveryLongitude])
   const rider = tracking?.available ? point(tracking.latitude, tracking.longitude) : null
   const stage = currentStage(tracking)
@@ -105,7 +108,7 @@ export default function OrderTrackingPage({ orderId: routeOrderId }) {
 
   useEffect(() => {
     if (!tracking?.riderAssigned || !rider || !target || isTerminal) return undefined
-    const targetKey = pickedUp ? 'customer' : 'restaurant'
+    const targetKey = pickedUp ? 'customer' : `restaurant-${target.latitude}-${target.longitude}`
     const previous = lastRouteRef.current
     if (previous?.targetKey === targetKey) {
       const dx = (rider.latitude - previous.latitude) * 111000
@@ -170,9 +173,16 @@ export default function OrderTrackingPage({ orderId: routeOrderId }) {
 
         <section className="food-track-card food-track-summary">
           <div className="food-track-card-title"><div><span className="food-track-section-icon">▤</span><h2>Order summary</h2></div><span>Order #{tracking.requestId || orderId}</span></div>
-          <div className="food-track-restaurant"><div className="food-track-restaurant-logo">{details.restaurantImageUrl ? <img src={details.restaurantImageUrl} alt=""/> : '🍽'}</div><div><b>{details.restaurantName || 'Restaurant'}</b><small>{details.restaurantAddress || ''}</small></div></div>
+          {details.pickups?.length === 2 ? details.pickups.map((stop, i) =>
+            <div key={stop.restaurantId} className="food-track-restaurant">
+              <div className="food-track-restaurant-logo">{i + 1}</div>
+              <div><b>{stop.restaurantName}</b><small>{tracking.status === 'CANCELLED' ? 'Cancelled' :
+                stop.status === 'CANCELLED' ? 'Declined · Items and extra fee removed' :
+                stop.pickedUpAt ? 'Pickup confirmed' : stop.readyAt ? 'Ready for pickup' :
+                stop.acceptedAt ? 'Preparing' : 'Awaiting acceptance'}</small></div>
+            </div>) : <div className="food-track-restaurant"><div className="food-track-restaurant-logo">{details.restaurantImageUrl ? <img src={details.restaurantImageUrl} alt=""/> : '🍽'}</div><div><b>{details.restaurantName || 'Restaurant'}</b><small>{details.restaurantAddress || ''}</small></div></div>}
           <div className="food-track-items">{items.map((item, index) => <div className="food-track-item" key={`${item.itemId || item.slug || item.name}-${index}`}>
-            <div className="food-track-item-image">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : '🍽'}</div><div><b>{item.name || 'Food item'}</b><small>Qty {item.quantity || 1}</small></div><strong>{item.lineTotal == null ? '' : `৳ ${Number(item.lineTotal).toLocaleString('en-BD')}`}</strong>
+            <div className="food-track-item-image">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : '🍽'}</div><div><b>{item.name || 'Food item'}</b><small>{item.restaurantName && item.restaurantName + " · "}Qty {item.quantity || 1}</small></div><strong>{item.lineTotal == null ? '' : `৳ ${Number(item.lineTotal).toLocaleString('en-BD')}`}</strong>
           </div>)}</div>
           {tracking.amount != null && <div className="food-track-total"><span>Total paid on delivery</span><b>৳ {Number(tracking.amount).toLocaleString('en-BD')}</b></div>}
         </section>
