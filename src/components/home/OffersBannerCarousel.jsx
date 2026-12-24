@@ -21,7 +21,7 @@ function bannerDestination(banner) {
     }
   }
   if (targetType === 'restaurant' && banner.targetId) {
-    return { href: `/food/restaurants/${encodeURIComponent(banner.targetId)}` }
+    return { href: `/food/details?restaurant=${encodeURIComponent(banner.targetId)}` }
   }
   if (targetType === 'offer' && banner.targetId) {
     return { href: `/offers/${encodeURIComponent(banner.targetId)}` }

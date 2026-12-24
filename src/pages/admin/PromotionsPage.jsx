@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { readAuthSession } from '../../auth/session'
+import { getPublicRestaurants } from '../../services/restaurantApi'
 import {
   createAdminPromotion, createAdminCoupon, createAdminBanner,
   deleteAdminPromotion, deleteAdminCoupon, deleteAdminBanner,
@@ -56,11 +57,15 @@ export default function PromotionsPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [saveResult, setSaveResult] = useState(null)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [serviceFilter, setServiceFilter] = useState('ALL')
   const [page, setPage] = useState(1)
   const [editor, setEditor] = useState(null)
+  const [bannerTarget, setBannerTarget] = useState('NONE')
+  const [restaurantOptions, setRestaurantOptions] = useState([])
+  const [restaurantLoad, setRestaurantLoad] = useState({ loading: false, error: '' })
   const [imagePreview, setImagePreview] = useState('')
   const pageSize = 8
 
@@ -95,6 +100,19 @@ export default function PromotionsPage() {
     return () => controller.abort()
   }, [load])
 
+  useEffect(() => {
+    if (editor?.kind !== 'banner' || bannerTarget !== 'RESTAURANT') return
+    const controller = new AbortController()
+    setRestaurantLoad({ loading: true, error: '' })
+    getPublicRestaurants(controller.signal).then(rows => {
+      setRestaurantOptions(rows)
+      setRestaurantLoad({ loading: false, error: '' })
+    }).catch(error => {
+      if (error.name !== 'AbortError') setRestaurantLoad({ loading: false, error: error.message || 'Restaurants could not be loaded.' })
+    })
+    return () => controller.abort()
+  }, [editor?.kind, bannerTarget])
+
   useEffect(() => () => { if (imagePreview.startsWith('blob:')) URL.revokeObjectURL(imagePreview) }, [imagePreview])
 
   const visibleRecords = useMemo(() => {
@@ -120,6 +138,7 @@ export default function PromotionsPage() {
 
   const selectTab = next => { setTab(next); setPage(1); setQuery(''); setStatusFilter('ALL'); setServiceFilter('ALL') }
   const startCreate = (kind = tab === 'banners' ? 'banner' : tab === 'coupons' ? 'coupon' : 'promotion', source = null, duplicate = false) => {
+    setBannerTarget(source?.targetType === 'FOOD' ? 'RESTAURANT' : source?.targetType || 'NONE')
     setImagePreview(source?.bannerImageUrl || '')
     setEditor({ kind, source, duplicate })
     setError('')
@@ -158,6 +177,10 @@ export default function PromotionsPage() {
     const fields = new FormData(form)
     const kind = editor.kind
     const source = editor.source
+    if (kind === 'banner' && bannerTarget === 'RESTAURANT' && !fields.get('targetId')) {
+      setSaveResult({ success: false, title: 'Choose a restaurant', message: 'Select an available restaurant before saving this banner.' })
+      return
+    }
     const status = fields.get('status')
     const body = {
       name: String(fields.get('name') || '').trim(),
@@ -211,11 +234,13 @@ export default function PromotionsPage() {
       setEditor(null)
       setImagePreview('')
       setNotice('Saved successfully.')
+      setSaveResult({ success: true, title: `${titleCase(kind)} ${source && !editor.duplicate ? 'updated' : 'created'} successfully`, message: 'Your changes have been saved.' })
       const nextTab = kind === 'banner' ? 'banners' : kind === 'coupon' ? 'coupons' : 'promotions'
       if (tab !== nextTab) setTab(nextTab)
       else await load()
     } catch (requestError) {
       setError(requestError.message || 'The record could not be saved.')
+      setSaveResult({ success: false, title: `Could not save ${kind}`, message: requestError.message || 'The record could not be saved. Please try again.' })
     } finally { setSaving(false) }
   }
 
@@ -249,6 +274,7 @@ export default function PromotionsPage() {
   const listTitle = tab === 'banners' ? 'Homepage banners' : tab === 'coupons' ? 'Coupon codes' : tab === 'expired' ? 'Expired offers' : tab === 'scheduled' ? 'Scheduled offers' : 'Promotion campaigns'
 
   return <AdminLayout title="Promotions & Coupons" description="Create campaigns, manage coupon codes, and promote offers across Dorkar services.">
+    {saveResult && <div className="promo-result-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSaveResult(null) }}><section className={`promo-result-dialog ${saveResult.success ? 'success' : 'failure'}`} role="alertdialog" aria-modal="true" aria-labelledby="promo-result-title" aria-describedby="promo-result-message"><span aria-hidden="true">{saveResult.success ? '✓' : '!'}</span><h2 id="promo-result-title">{saveResult.title}</h2><p id="promo-result-message">{saveResult.message}</p><button type="button" className="promo-button primary" autoFocus onClick={() => setSaveResult(null)} onKeyDown={event => { if (event.key === 'Escape') setSaveResult(null) }}>OK</button></section></div>}
     <div className="promotions-page">
       {error && <div className="promo-alert" role="alert"><AdminIcon name="help" size={18}/><p>{error}</p><button type="button" onClick={() => load()}>Try again</button></div>}
       {notice && <div className="promo-notice" role="status"><span>✓</span>{notice}<button type="button" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
@@ -295,7 +321,7 @@ export default function PromotionsPage() {
     {editor && <div className="promo-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) { setEditor(null); setImagePreview('') } }}><section className="promo-modal" role="dialog" aria-modal="true" aria-labelledby="promo-modal-title"><button className="promo-modal-close" type="button" onClick={() => { setEditor(null); setImagePreview('') }} aria-label="Close form">×</button><span className="promo-modal-kicker">DORKAR CAMPAIGNS</span><h2 id="promo-modal-title">{editor.source && !editor.duplicate ? 'Edit' : editor.duplicate ? 'Duplicate' : 'Create'} {editor.kind === 'banner' ? 'homepage banner' : editor.kind}</h2><p>Set offer rules and publication dates. Validation is enforced by the backend.</p>
       <form className="promo-form" onSubmit={saveRecord}>
         <label className="full">{editor.kind === 'banner' ? 'Internal banner title' : editor.kind === 'coupon' ? 'Coupon name' : 'Campaign name'}<input name="name" defaultValue={editor.source?.name || editor.source?.title || ''} maxLength="140" required placeholder="For admin reference"/></label>
-        {editor.kind === 'coupon' && <label>Coupon code<input name="code" defaultValue={editor.duplicate ? '' : editor.source?.code || ''} required maxLength="32" pattern="[A-Za-z0-9_-]+" placeholder="RIDE20"/></label>}
+        {editor.kind === 'coupon' && <label>Coupon code<input name="code" defaultValue={editor.duplicate ? '' : editor.source?.code || ''} required maxLength="32" pattern="[A-Za-z0-9_\-]+" title="Use letters, numbers, underscores or hyphens" placeholder="RIDE20"/></label>}
         {editor.kind !== 'banner' ? <>
           <label>Discount type<select name="discountType" defaultValue={editor.source?.discountType || 'PERCENTAGE'}><option value="PERCENTAGE">Percentage</option><option value="FIXED">Fixed BDT</option>{editor.kind === 'promotion' && <option value="SPECIAL">Special offer</option>}</select></label>
           <label>Discount value<input name="discountValue" type="number" min="0.01" step="0.01" defaultValue={editor.source?.discountValue ?? ''} required/></label>
@@ -306,9 +332,10 @@ export default function PromotionsPage() {
           <label>Total redemption limit<input name="totalUsageLimit" type="number" min="1" defaultValue={editor.source?.totalUsageLimit ?? ''}/></label>
           <label>Per customer limit<input name="perCustomerLimit" type="number" min="1" defaultValue={editor.source?.perCustomerLimit ?? 1}/></label>
         </> : <>
-          <label>Destination type<select name="targetType" defaultValue={editor.source?.targetType || 'NONE'}><option value="NONE">No destination</option><option value="PROMOTION">Promotion details</option><option value="RESTAURANT">Restaurant</option><option value="RIDE">Ride service</option><option value="FOOD">Food service</option><option value="PARCEL">Parcel service</option><option value="BLOOD">Blood donation</option><option value="EXTERNAL">External URL</option></select></label>
-          <label>Destination ID<input name="targetId" defaultValue={editor.source?.targetId || ''} placeholder="Optional internal ID"/></label>
-          <label className="full">External URL<input name="targetUrl" type="url" defaultValue={editor.source?.targetUrl || ''} placeholder="https://example.com/offer"/></label>
+          <label>Destination type<select name="targetType" value={bannerTarget} onChange={event => setBannerTarget(event.target.value)}><option value="NONE">No destination</option><option value="PROMOTION">Promotion details</option><option value="RESTAURANT">Food — restaurant menu</option><option value="RIDE">Ride service</option><option value="PARCEL">Parcel service</option><option value="BLOOD">Blood donation</option><option value="EXTERNAL">External URL</option></select></label>
+          {bannerTarget === 'RESTAURANT' ? <label>Restaurant<select name="targetId" required defaultValue={editor.source?.targetId || ''} disabled={restaurantLoad.loading}><option value="">Select a restaurant</option>{restaurantOptions.map(restaurant => <option key={restaurant.id || restaurant.slug} value={restaurant.slug}>{restaurant.name}</option>)}</select>{restaurantLoad.error && <small role="alert">{restaurantLoad.error}</small>}</label>
+            : bannerTarget === 'PROMOTION' ? <label>Destination ID<input name="targetId" required defaultValue={editor.source?.targetId || ''} placeholder="Promotion ID"/></label> : null}
+          {bannerTarget === 'EXTERNAL' && <label className="full">External URL<input name="targetUrl" type="url" required defaultValue={editor.source?.targetUrl || ''} placeholder="https://example.com/offer"/></label>}
           <label>Display order<input name="displayOrder" type="number" min="0" defaultValue={editor.source?.displayOrder ?? 0}/></label>
           <label>Slide duration<select name="durationSeconds" defaultValue={editor.source?.durationSeconds || 5}><option value="5">5 seconds</option><option value="8">8 seconds</option></select></label>
           <label className="full">Banner image (JPG, PNG, WebP · max 8 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImage} required={!editor.source?.desktopImageUrl && !editor.source?.bannerImageUrl}/></label>
