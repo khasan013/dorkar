@@ -59,7 +59,7 @@ function AdminSearch({ token }) {
 }
 
 export const adminMenuGroups = [
-  { title: 'Platform management', items: [['users', 'Users & Customers'], ['drivers', 'Drivers & Delivery'], ['rides', 'Ride Management'], ['food', 'Restaurant Management'], ['parcels', 'Parcel Management'], ['blood', 'Blood Donation']] },
+  { title: 'Platform management', items: [['users', 'Users & Customers'], ['drivers', 'Drivers & Delivery'], ['rides', 'Ride Management'], ['food', 'Restaurant Management'],['food', 'Food Management'], ['parcels', 'Parcel Management'], ['blood', 'Blood Donation']] },
   { title: 'Operations', items: [['orders', 'Orders & Bookings'], ['payments', 'Payments & Transactions'], ['promotions', 'Promotions & Coupons'], ['support', 'Support & Complaints']] },
   { title: 'Analytics & settings', items: [['reports', 'Reports & Analytics'], ['settings', 'Settings'], ['access', 'Admin Role & Access'], ['logs', 'System Logs']] },
 ]
