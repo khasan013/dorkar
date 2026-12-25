@@ -23,7 +23,7 @@ export function adminRoleLabel(role) {
 
 const allowedPaths = {
   OPERATIONS_ADMIN: ['/admin/dashboard', '/admin/drivers', '/admin/rides', '/admin/food', '/admin/food-orders', '/admin/parcels', '/admin/blood', '/admin/orders', '/admin/promotions', '/admin/access'],
-  FINANCE_ADMIN: ['/admin/dashboard', '/admin/payments', '/admin/reports'],
+  FINANCE_ADMIN: ['/admin/dashboard', '/admin/payments', '/admin/restaurant-earnings', '/admin/reports'],
   SUPPORT_ADMIN: ['/admin/dashboard', '/admin/users', '/admin/support'],
   RIDE_ADMIN: ['/admin/dashboard', '/admin/drivers', '/admin/rides', '/admin/orders'],
   FOOD_ADMIN: ['/admin/dashboard', '/admin/food', '/admin/food-orders', '/admin/orders'],

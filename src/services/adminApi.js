@@ -214,3 +214,7 @@ export async function updateAdminRestaurant(id, restaurant, accessToken) {
 export async function addAdminMenuItem(restaurantId, item, accessToken) {
   return adminMutation(`/food/restaurants/${encodeURIComponent(restaurantId)}/menu`, accessToken, 'POST', item)
 }
+
+export function updateAdminFoodOrder(id, change, token) {
+  return adminMutation(`/food/orders/${encodeURIComponent(id)}/status`, token, 'PATCH', change)
+}

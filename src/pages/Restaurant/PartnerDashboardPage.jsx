@@ -1,3 +1,5 @@
+import { OutletTools } from '../../components/OutletTools'
+import { withOutlet } from '../../services/outlets'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { readAuthSession, signOut } from '../../auth/session'
 import partnerBanner from '../../assets/Dorkar-Restaurant-Partner-Banner.png'
@@ -18,7 +20,7 @@ const timeAgo = value => {
 const statusName = value => ({ REQUESTED: 'New', CONFIRMED: 'Accepted', IN_PROGRESS: 'In progress', COMPLETED: 'Completed', CANCELLED: 'Cancelled' }[value] || value || 'Unknown')
 
 async function partnerRequest(path, token, options = {}) {
-  const response = await fetch(`${API}/api/v1/restaurant/partner${path}`, {
+  const response = await fetch(`${API}/api/v1/restaurant/partner${withOutlet(path)}`, {
     method: options.method || 'GET',
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
     ...(options.body ? { body: JSON.stringify(options.body) } : {}),
@@ -197,6 +199,7 @@ export default function PartnerDashboardPage() {
       </aside>
 
       <main className="restaurant-main">
+        <OutletTools/>
         <div className="restaurant-page-heading">
           <div><span className="restaurant-eyebrow"><i/>RESTAURANT OVERVIEW</span><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {restaurantName}! <span aria-hidden="true">👋</span></h1><p>Here’s what’s happening at your restaurant today.</p></div>
           <div className="restaurant-heading-actions">

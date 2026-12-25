@@ -17,3 +17,34 @@
   .food-orders-admin .admin-records-toolbar { grid-template-columns: 1fr auto; }
   .food-orders-admin .admin-records-search { grid-column: 1 / -1; }
 }
+
+.food-status-edit {
+  display: block;
+  padding: 5px 0;
+  border: 0;
+  color: #ce1731;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.food-status-modal {
+  width: min(400px, 92vw);
+  margin: auto;
+  padding: 22px;
+  border: none;
+  border-radius: 18px;
+  color: #202439;
+  white-space: normal;
+  text-align: left;
+}
+.food-status-modal::backdrop { background: #17132380; }
+.food-status-modal form, .food-status-modal label { display: grid; gap: 12px; min-width: 0; }
+.food-status-modal h2 { font-size: 18px; margin: 0; }
+.food-status-modal p { margin: 0; font-size: 13px; color: #596276; }
+.food-status-modal [role=alert] { color: #be1430; }
+.food-status-modal select { padding: 10px; width: 100%; min-width: 0; font: inherit; border-radius: 9px; border: 1px solid #dddbe4; }
+.food-status-modal form > div { display: flex; justify-content: flex-end; gap: 10px; }
+.food-status-modal button { border: 0; border-radius: 9px; padding: 10px 14px; font: inherit; cursor: pointer; }
+.food-status-modal button[type=submit] { background: #df1836; color: white; }
+.food-status-success { padding: 10px 14px; color: #106540; background: #e9f8ef; border-radius: 9px; font-size: 13px; }

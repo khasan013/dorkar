@@ -1,3 +1,4 @@
+import { withOutlet } from '../services/outlets'
 import { useEffect, useState } from 'react'
 import { readAuthSession } from '../auth/session'
 import './FoodWallet.css'
@@ -6,7 +7,7 @@ const api = (import.meta.env.VITE_API_BASE_URL || 'https://dorker-backend.onrend
 const money = n => '৳' + Number(n).toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 async function send(path, method = 'GET', body, signal) {
-  const response = await fetch(api + '/api/v1' + path, {
+  const response = await fetch(api + '/api/v1' + (path.startsWith('/restaurant/') ? withOutlet(path) : path), {
     method, signal, cache: 'no-store',
     headers: { Authorization: 'Bearer ' + readAuthSession()?.accessToken, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -67,7 +68,7 @@ export default function FoodWallet({ admin = false }) {
   const stats = admin ? [['Platform earnings','revenue'],['Commissions','commissions'],['Platform fees','fees'],['Reserved','reserved'],['Paid out','paid'],['Unreserved balance','balance']]
     : [['Available balance','balance'],['Gross food sales','gross'],['Coupon discounts','discounts'],['Commission','commissions'],['Net earnings','net'],['Reserved','reserved'],['Paid out','paid']]
   return <div className="food-wallet">
-    <header><h2>{admin ? 'Food payments' : 'Restaurant wallet'}</h2><button disabled={busy} onClick={() => {setMessage(''); refresh()}}>Refresh</button></header>
+    <header><h2>{admin ? 'Food payments' : 'Outlet wallet'}</h2><button disabled={busy} onClick={() => {setMessage(''); refresh()}}>Refresh</button></header>
     {message && <p role="status">{message}</p>}
     {!data ? !message && <p>Loading balances…</p> : <>
       <p>Completed deliveries since wallet activation · BDT{!admin && ` · Current commission ${data.commissionRate}% after discounts`}</p>
@@ -75,19 +76,19 @@ export default function FoodWallet({ admin = false }) {
       <section>
         <h3>{admin ? 'Customer platform fee' : 'Request a withdrawal'}</h3>
         <p>{admin ? 'Charged once per new food order, including orders with two pickups.' : 'Pending and approved withdrawals reserve funds until paid or rejected. Never enter a PIN or password.'}</p>
-        <form onSubmit={submit}>
+        {!admin && data.canWithdraw === false ? <p>Withdrawals are managed by the brand owner or through central settlement.</p> : <form onSubmit={submit}>
           {admin ? <label>Fee per order (৳)<input name="platformFee" type="number" min="0" max="9999.99" step="0.01" defaultValue={data.platformFee} required/></label>
             : <><label>Amount (৳)<input name="amount" type="number" min="0.01" max={data.balance} step="0.01" required/></label>
               <label>Method<select name="method"><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option><option value="BANK">Bank transfer</option></select></label>
               <label>Account number and bank if applicable<input name="destination" minLength="5" maxLength="120" required/></label></>}
           <button className="fw-primary" disabled={busy || (!admin && data.balance <= 0)}>{admin ? 'Save fee' : 'Request payout'}</button>
-        </form>
+        </form>}
       </section>
       <section><h3>Withdrawals</h3>
         {admin && <p>Approval reserves funds. Send the transfer manually before marking it paid.</p>}
         {!data.withdrawals.length && <p>No withdrawals yet.</p>}
         {data.withdrawals.map(row => <article key={row.id}>
-          <div><b>#{row.id} · {row.name} · {money(row.amount)}</b><p>{row.created_at} · {row.method} · {row.destination}</p>
+          <div><b>{row.payment_id ? `Paid by admin · DKR-P${row.payment_id}` : `Withdrawal #${row.id}`} · {row.name} · {money(row.amount)}</b><p>{row.created_at} · {row.method} · {row.destination}</p>
             {row.transfer_reference && <p>Transfer reference · {row.transfer_reference}</p>}
             {row.rejection_reason && <p>Reason · {row.rejection_reason}</p>}</div>
           <strong>{row.status}</strong>

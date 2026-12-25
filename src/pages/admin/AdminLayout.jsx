@@ -60,13 +60,13 @@ function AdminSearch({ token }) {
 
 export const adminMenuGroups = [
   { title: 'Platform management', items: [['users', 'Users & Customers'], ['drivers', 'Drivers & Delivery'], ['rides', 'Ride Management'], ['food', 'Restaurant Management'], ['food-orders', 'Food Management'], ['parcels', 'Parcel Management'], ['blood', 'Blood Donation']] },
-  { title: 'Operations', items: [['orders', 'Orders & Bookings'], ['payments', 'Payments & Transactions'], ['promotions', 'Promotions & Coupons'], ['support', 'Support & Complaints']] },
+  { title: 'Operations', items: [['orders', 'Orders & Bookings'], ['payments', 'Payments & Transactions'], ['restaurant-earnings', 'Restaurant Earnings'], ['promotions', 'Promotions & Coupons'], ['support', 'Support & Complaints']] },
   { title: 'Analytics & settings', items: [['reports', 'Reports & Analytics'], ['settings', 'Settings'], ['access', 'Admin Role & Access'], ['logs', 'System Logs']] },
 ]
 
 const routeIcons = {
   dashboard: 'grid', users: 'users', drivers: 'driver', rides: 'car', food: 'food', 'food-orders': 'clipboard', parcels: 'box', blood: 'blood',
-  orders: 'clipboard', payments: 'card', promotions: 'tag', support: 'help', reports: 'chart', settings: 'settings',
+  orders: 'clipboard', payments: 'card', 'restaurant-earnings': 'food', promotions: 'tag', support: 'help', reports: 'chart', settings: 'settings',
   access: 'shield', logs: 'clipboard',
 }
 
