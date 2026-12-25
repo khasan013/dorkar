@@ -1,0 +1,19 @@
+.food-orders-admin .admin-records-panel-head { flex-wrap: wrap; gap: 10px; }
+.food-orders-admin .admin-records-table td { font-size: 12px; }
+.food-orders-admin .admin-records-table td small { display: block; margin-top: 4px; font-size: 11px; }
+.food-orders-admin .admin-record-status { font-size: 11px; }
+.food-order-inspector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 16px;
+  gap: 16px;
+  border-radius: 12px;
+  background: #fff5f6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.food-order-inspector p { margin: 5px 0; line-height: 1.6; }
+@media (max-width: 650px) {
+  .food-orders-admin .admin-records-toolbar { grid-template-columns: 1fr auto; }
+  .food-orders-admin .admin-records-search { grid-column: 1 / -1; }
+}

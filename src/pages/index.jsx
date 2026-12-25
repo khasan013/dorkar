@@ -42,6 +42,7 @@ import AdminDashboardPage from './admin/DashboardPage'
 import AdminUsersPage from './admin/UsersPage'
 import AdminDriversPage from './admin/DriversPage'
 import AdminRideManagementPage from './admin/RideManagementPage'
+import FoodOrdersPage from './admin/FoodOrdersPage'
 import AdminFoodManagementPage from './admin/FoodManagementPage'
 import AdminParcelManagementPage from './admin/ParcelManagementPage'
 import AdminBloodDonationPage from './admin/BloodDonationPage'
@@ -106,6 +107,7 @@ const protectedPaths = new Set([
   '/admin/drivers',
   '/admin/rides',
   '/admin/food',
+  '/admin/food-orders',
   '/admin/parcels',
   '/admin/blood',
   '/admin/orders',
@@ -132,6 +134,7 @@ const routes = {
   '/admin/drivers': AdminDriversPage,
   '/admin/rides': AdminRideManagementPage,
   '/admin/food': AdminFoodManagementPage,
+  '/admin/food-orders': FoodOrdersPage,
   '/admin/parcels': AdminParcelManagementPage,
   '/admin/blood': AdminBloodDonationPage,
   '/admin/orders': AdminOrdersPage,
