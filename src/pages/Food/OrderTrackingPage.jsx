@@ -184,6 +184,7 @@ export default function OrderTrackingPage({ orderId: routeOrderId }) {
           <div className="food-track-items">{items.map((item, index) => <div className="food-track-item" key={`${item.itemId || item.slug || item.name}-${index}`}>
             <div className="food-track-item-image">{item.imageUrl ? <img src={item.imageUrl} alt=""/> : '🍽'}</div><div><b>{item.name || 'Food item'}</b><small>{item.restaurantName && item.restaurantName + " · "}Qty {item.quantity || 1}</small></div><strong>{item.lineTotal == null ? '' : `৳ ${Number(item.lineTotal).toLocaleString('en-BD')}`}</strong>
           </div>)}</div>
+          {details.platformFee != null && <div className="food-track-total"><span>Platform fee</span><b>৳ {details.platformFee}</b></div>}
           {tracking.amount != null && <div className="food-track-total"><span>Total paid on delivery</span><b>৳ {Number(tracking.amount).toLocaleString('en-BD')}</b></div>}
         </section>
       </section>

@@ -1,3 +1,4 @@
+import FoodWallet from '../../components/FoodWallet'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { readAuthSession } from '../../auth/session'
 import RestaurantLocationMap from '../../components/RestaurantLocationMap'
@@ -11,7 +12,7 @@ const sections = {
   promotions: ['Promotions & Offers', 'Create restaurant offers and upload food artwork for them.'],
   reviews: ['Reviews', 'Review customer feedback for your restaurant.'],
   analytics: ['Analytics', 'Track orders and completed order revenue over time.'],
-  payouts: ['Payouts & Earnings', 'View payout information when settlement records are connected.'],
+  payouts: ['Payouts & Earnings', 'Review completed sales and request a withdrawal.'],
   profile: ['Restaurant Profile', 'Update the restaurant details customers see in Dorkar.'],
   staff: ['Staff & Access', 'Staff access management is not connected to the backend yet.'],
   settings: ['Settings', 'Manage restaurant availability and account preferences.'],
@@ -179,7 +180,7 @@ export default function RestaurantPartnerWorkspacePage({ section: requestedSecti
         {section === 'settings' && <div className="rp-settings-grid"><section className="rp-settings-card"><span><Glyph name="store"/></span><div><h2>Order availability</h2><p>Control whether customers can place new orders with your restaurant.</p></div><button className={`rp-module-toggle ${data?.openForOrders ? 'on' : ''}`} onClick={async()=>{try{const updated=await request(`/availability?open=${!data?.openForOrders}`,session?.accessToken,{method:'PATCH'});setData(updated);setNotice(updated.openForOrders?'Restaurant is open for orders.':'Restaurant is closed to orders.')}catch(e){setError(e.message)}}} disabled={data?.applicationStatus!=='APPROVED'}><i/>{data?.openForOrders?'Open':'Closed'}</button></section><section className="rp-settings-card"><span><Glyph name="clock"/></span><div><h2>Partner approval</h2><p>Account status: <b>{data?.applicationStatus || 'Unknown'}</b>. Only approved restaurants can accept orders.</p></div></section><a className="rp-settings-card" href="/change-password"><span><Glyph name="settings"/></span><div><h2>Password & account</h2><p>Update your sign-in password or review your account profile.</p></div><Glyph name="arrow"/></a></div>}
         {section === 'analytics' && <Analytics data={data}/>}
         {section === 'reviews' && <Unavailable title="Reviews are not available yet" text="Customer review records are not currently provided by the Dorkar backend. This page will show real reviews once that data source is connected." icon="star"/>}
-        {section === 'payouts' && <Unavailable title="Payouts are not connected yet" text="The backend does not yet provide partner settlement or payout records. No estimated balance is shown here." icon="wallet"/>}
+        {section === 'payouts' && <FoodWallet/>}
         {section === 'staff' && <Unavailable title="Staff access is not connected yet" text="Staff accounts and restaurant-level permissions are not yet supported by the backend. Your sign-in remains limited to this restaurant account." icon="users"/>}
       </>}
       <footer className="rp-module-footer">© {new Date().getFullYear()} Dorkar Restaurant Partner <a href="/support">Partner support</a></footer>

@@ -135,9 +135,9 @@ export default function PartnerDashboardPage() {
     setError('')
     setNotice('')
     try {
-      const result = await partnerRequest(`/availability?open=${!data.openForOrders}`, session?.accessToken, { method: 'PATCH' })
+      const result = await partnerRequest(`/availability?open=${!acceptingOrders}`, session?.accessToken, { method: 'PATCH' })
       setData(result)
-      setNotice(result.openForOrders ? 'Your restaurant is now open for orders.' : 'Your restaurant is now closed for orders.')
+      setNotice(result.acceptingOrders && !result.withinOpeningHours ? 'Orders enabled for scheduled opening hours.' : result.openForOrders ? 'Your restaurant is now open for orders.' : 'Your restaurant is now closed for orders.')
     } catch (requestError) { setError(requestError.message || 'Restaurant availability could not be changed.') }
     finally { setRefreshing(false) }
   }
@@ -161,6 +161,7 @@ export default function PartnerDashboardPage() {
   }))
   const chartLine = chartPoints.map(point => `${point.x},${point.y}`).join(' ')
   const chartArea = chartPoints.length ? `9,96 ${chartLine} 91,96` : ''
+  const acceptingOrders = data?.acceptingOrders ?? data?.openForOrders
   const isApproved = data?.applicationStatus === 'APPROVED'
 
   return (
@@ -199,7 +200,7 @@ export default function PartnerDashboardPage() {
         <div className="restaurant-page-heading">
           <div><span className="restaurant-eyebrow"><i/>RESTAURANT OVERVIEW</span><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {restaurantName}! <span aria-hidden="true">👋</span></h1><p>Here’s what’s happening at your restaurant today.</p></div>
           <div className="restaurant-heading-actions">
-            <button className={`restaurant-availability ${data?.openForOrders ? 'is-open' : ''}`} type="button" onClick={updateAvailability} disabled={!isApproved || loading || refreshing} aria-pressed={Boolean(data?.openForOrders)}><i/>{isApproved ? (data?.openForOrders ? 'Open for Orders' : 'Closed to Orders') : 'Awaiting Approval'}</button>
+            <button className={`restaurant-availability ${data?.openForOrders ? 'is-open' : ''}`} type="button" onClick={updateAvailability} disabled={!isApproved || loading || refreshing} aria-pressed={Boolean(acceptingOrders)} title={acceptingOrders ? 'Pause orders' : 'Enable orders during opening hours'}><i/>{isApproved ? (data?.openForOrders ? 'Open for Orders' : data?.withinOpeningHours === false && acceptingOrders ? 'Outside opening hours' : 'Closed to Orders') : 'Awaiting Approval'}</button>
             <label className="restaurant-range"><Icon name="clock" size={18}/><select value={days} onChange={event => setDays(Number(event.target.value))} aria-label="Reporting period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
           </div>
         </div>

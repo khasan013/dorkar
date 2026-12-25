@@ -1,0 +1,18 @@
+.food-wallet {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0;color:#202439;font-size:13px;overflow-wrap:anywhere}
+.food-wallet :is(header,article,form) {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.food-wallet header {justify-content:space-between}
+.food-wallet :is(h2,h3,p) {margin:0}
+.food-wallet p {color:#656c81;line-height:1.6}
+.food-wallet [role=status] {background:#fff1f3;color:#951126;padding:12px;border-radius:12px}
+.food-wallet section,.fw-stats>div {background:white;border:1px solid #efe6ea;border-radius:16px;padding:18px}
+.fw-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(166px,100%),1fr));gap:10px}
+.fw-stats>div:first-child {background:#401422;color:white}
+.fw-stats strong {display:block;font-size:21px;margin-top:8px}
+.food-wallet article {border-top:1px solid #eee8ec;margin-top:12px;padding-top:12px}
+.food-wallet article>div {flex:1 1 220px}
+.food-wallet form {margin-top:14px;align-items:end}
+.food-wallet label {display:grid;gap:5px;min-width:0}
+.food-wallet :is(input,select,button) {font:inherit;border:1px solid #dedde6;background:white;color:inherit;padding:9px 12px;border-radius:9px;min-width:0;max-width:100%}
+.food-wallet button {cursor:pointer;font-weight:600}
+.food-wallet .fw-primary {background:#d91637;border-color:#d91637;color:white}
+.food-wallet button:disabled {opacity:.55;cursor:default}

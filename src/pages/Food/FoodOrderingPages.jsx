@@ -37,6 +37,7 @@ function cartFromServer(remote) {
       lineTotal: Number(item.lineTotal || 0),
     })),
     subtotal: Number(remote.subtotal || 0),
+    platformFee: Number(remote.platformFee || 0),
     deliveryFee: Number(remote.deliveryFee || 0),
     total: Number(remote.total || 0),
   }
@@ -215,7 +216,7 @@ export function FoodCartOrderPage() {
       {new Set(cart.items.map(item => item.restaurantId || cart.restaurantId)).size === 1
         ? <PickupOptions key={cart.restaurantId} slug={cart.restaurantId}/>
         : <p>One rider will collect both orders. The delivery estimate includes the 50% second pickup fee.</p>}
-      <div className="food-order-summary"><div><span>Subtotal</span><b>৳ {subtotal.toLocaleString('en-BD')}</b></div><div><span>Delivery fee estimate</span><b>৳ {delivery.toLocaleString('en-BD')}</b></div><div className="food-total"><span>Estimated total</span><b>৳ {(subtotal + delivery).toLocaleString('en-BD')}</b></div><small>The server recalculates prices, availability, and delivery fee before placing the order.</small></div>
+      <div className="food-order-summary"><div><span>Subtotal</span><b>৳ {subtotal.toLocaleString('en-BD')}</b></div><div><span>Delivery fee estimate</span><b>৳ {delivery.toLocaleString('en-BD')}</b></div><div><span>Platform fee</span><b>{cart.platformFee == null ? "At checkout" : money(cart.platformFee)}</b></div><div className="food-total"><span>Estimated total</span><b>৳ {(subtotal + delivery + (cart.platformFee || 0)).toLocaleString('en-BD')}</b></div><small>The server recalculates prices, availability, and delivery fee before placing the order.</small></div>
       <ErrorNotice>{state.error}</ErrorNotice>
       <div className="food-cart-actions"><button className="button outline" type="button" disabled={state.saving} onClick={state.clear}>Clear cart</button><a className={`button primary${state.saving ? ' is-disabled' : ''}`} href={state.saving ? undefined : '/checkout'}>Continue to checkout</a></div>
     </>}
@@ -381,6 +382,7 @@ export function FoodCheckoutOrderPage() {
     setSubmitting(true)
     try {
       const order = await checkoutFoodCart({
+        expectedTotal: quote.total,
         deliveryAddress: address.trim(),
         contactPhone: normalizedPhone(phone),
         paymentMethod,
@@ -393,6 +395,7 @@ export function FoodCheckoutOrderPage() {
       state.cartRef.current = null
       setSuccess(order)
     } catch (reason) {
+      setQuoteAttempt(attempt => attempt + 1)
       setFormError(reason.message || 'Your order could not be placed. Check the delivery details and try again.')
     } finally { submitLock.current = false; setSubmitting(false) }
   }
@@ -474,6 +477,7 @@ export function FoodCheckoutOrderPage() {
               <h3><CheckoutIcon name="orders"/>Price Details</h3>
               <div><span>Item total</span><b>{quote ? money(quote.itemTotal) : quoteLoading ? 'Calculating…' : 'Complete details for quote'}</b></div>
               <div><span>Delivery fee{quote?.extraDeliveryFee > 0 && <small> (includes {money(quote.extraDeliveryFee)} for pickup 2)</small>}</span><b>{quote ? money(quote.deliveryFee) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
+              <div><span>Platform fee</span><b>{quote ? money(quote.platformFee) : "Awaiting quote"}</b></div>
               <div className="food-checkout-discount"><span>Discount{quote?.couponCode ? ` (${quote.couponCode})` : couponCode ? ` (${couponCode})` : ''}</span><b>{quote ? `−${money(quote.discount)}` : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
               <div className="food-checkout-grand"><span>Total Payable</span><b>{quote ? money(quote.total) : quoteLoading ? 'Calculating…' : 'Awaiting quote'}</b></div>
               {quoteError && <div className="food-checkout-error" role="alert"><span>{/direction|routing/i.test(quoteError) ? 'The route service is temporarily unavailable, so we can’t confirm the delivery fee yet.' : quoteError}</span><button className="food-checkout-retry" type="button" onClick={() => setQuoteAttempt(attempt => attempt + 1)}>Retry quote</button></div>}
